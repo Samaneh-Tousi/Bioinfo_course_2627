@@ -32,21 +32,11 @@ Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measur
   
 ---
 
-# Understanding FASTQ Files
+# Understanding FASTQ Files as First Inputs
 
-You can inspect the fastq file format and quality encoding directly from the command line.
+**FASTQ** files are text files commonly used to store raw sequencing data produced by next-generation sequencing technologies. Each sequencing read is recorded together with its nucleotide sequence (A, T, C, and G) and a corresponding quality score for each base, indicating how confident the sequencer is in that base call. FASTQ files are usually the starting point for many bioinformatics workflows, such as RNA-seq, whole-genome sequencing, and metagenomics.
 
-**Preview your FASTQ file**
-
-FASTQ files are text-based but usually compressed (.gz).
-To peek inside without fully decompressing:
-
-```
-zcat SRR6849240.sub5M.fastq.gz | head
-```
-This prints the first few reads (each read spans 4 lines).
-
-Example output:
+A typical Fastq file head lines:
 
 ```
 @SRR6849240.1 1 length=76
