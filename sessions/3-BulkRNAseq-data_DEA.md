@@ -1,4 +1,5 @@
 # Bulk RNA-seq Data and Differential Expression Analysis (DEA)
+---
 
 ## Introduction to Bulk RNA-seq
 
