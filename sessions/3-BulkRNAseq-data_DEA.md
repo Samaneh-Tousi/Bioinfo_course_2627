@@ -30,56 +30,9 @@ Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measur
 
 <a href="../assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Page 17, for more explanation**</a>
   
+---
 
-### Dataset: GSE111972 (microglia, MS vs Control).
-[Transcriptional profiling of human microglia in brain white matter of multiple sclerosis versus control samples](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE111972)
-
-For this analysis, we included three biological samples in each group, the minimum number needed for statistical analysis.
-
-
-| sample_id | SRR        | condition | tissue               | layout     |
-| --------- | ---------- | --------- | -------------------- | ---------- |
-| MS_WM_1   | SRR6849240 | MS        | MS white matter      | Single-end |
-| MS_WM_10  | SRR6849241 | MS        | MS white matter      | Single-end |
-| MS_WM_11  | SRR6849242 | MS        | MS white matter      | Single-end |
-| CON_WM_1  | SRR6849255 | Control   | Control white matter | Single-end |
-| CON_WM_10 | SRR6849256 | Control   | Control white matter | Single-end |
-| CON_WM_11 | SRR6849257 | Control   | Control white matter | Single-end |
-
-
-**About GEO, SRA, and data identifiers**
-
-The dataset we use in this tutorial comes from the Gene Expression Omnibus (GEO), a public repository hosted by NCBI that stores high-throughput functional genomics data, such as RNA-seq, ChIP-seq, and microarray experiments.
-
-Each study submitted to GEO receives a GEO Series accession number, written as GSE######.
-
-The GSE record describes the overall experiment, including metadata, design, and sample details.
-
-Each sample within that study has its own GSM accession (GSM######), representing an individual biological replicate or condition.
-
-GEO often provides a link to the Sequence Read Archive (SRA), where the actual raw sequencing reads are stored.
-In SRA, each sequencing run has an SRR accession number (SRR######).
-
-| Type    | Example    | Description                                       |
-| ------- | ---------- | ------------------------------------------------- |
-| **GSE** | GSE111972  | GEO *Series*, the entire study                   |
-| **GSM** | GSM3045818 | GEO *Sample*, metadata for one biological sample |
-| **SRR** | SRR6849240 | SRA *Run*, the actual sequencing file(s)         |
-
-
-** From SRR to FASTQ **
-
-The SRR files in SRA are stored in a binary format (.sra) to save space.
-To work with them in RNA-seq tools, we first download these .sra files using prefetch, then convert them to standard FASTQ format using fasterq-dump from the SRA Toolkit.
-
-**You do not need to download the files. To save time during the workshop, all required files are already available at:**
-
-```
-cd /scratch/leuven/377/vsc37707/Bioinfo_course_scratch/fastq
-```
-
-
-** Checking and Understanding FASTQ Files**
+# Understanding FASTQ Files
 
 You can inspect the fastq file format and quality encoding directly from the command line.
 
