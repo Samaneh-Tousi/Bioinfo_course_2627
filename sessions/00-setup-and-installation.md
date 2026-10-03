@@ -23,7 +23,7 @@ When R opens, you should see the R version information on the first line.
 
 RStudio is an editor that makes it easier to write and run R code.
 
-Download the free, non-commercial version of RStudio Desktop from:
+Download the free, **non-commercial** version of RStudio Desktop from:
 
 <https://posit.co/download/rstudio-desktop/>
 
