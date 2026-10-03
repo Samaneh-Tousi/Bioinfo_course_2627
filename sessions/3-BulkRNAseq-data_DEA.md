@@ -14,7 +14,7 @@ Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measur
 
 4- Bioinformatics Analysis – Reads are quality-checked, trimmed, aligned to a reference genome, counted per gene, and statistically evaluated for differential expression.
 
-<img src="assets/Bulk_seq1.png" alt="Bulk_seq1" width="800">
+<img src="/Bioinfo_course_2627/assets/Bulk_seq1.png" alt="Bulk_seq1" width="800">
 
 <a href="assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Pages 4-9, for more explanation**</a>
 
