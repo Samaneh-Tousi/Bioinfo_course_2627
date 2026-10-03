@@ -58,7 +58,7 @@ Common kits: NEBNext Ultra Directional, Illumina TruSeq Stranded.
 **Paired-end (PE)**: sequence both ends
 → better for alternative splicing, isoform analysis, assembly
 
-<img src="assets/SE_PE.png" alt="SE_PE" width="500">
+<img src="../assets/SE_PE.png" alt="SE_PE" width="500">
 
 [**Read the reference, Paired-end vs Single-end sequencing (Illumina)**](https://www.illumina.com/science/technology/next-generation-sequencing/plan-experiments/paired-end-vs-single-read.html)
 
@@ -87,16 +87,16 @@ Most bulk RNA-seq data today is generated on Illumina platforms, which produce s
 
 **The different steps of sequencing with Illumina’s sequencing by synthesis method:**
 
-<img src="assets/Illumina_seq.png" alt="Illumina_seq" width="800">
+<img src="../assets/Illumina_seq.png" alt="Illumina_seq" width="800">
 
-<a href="assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Page 8, for more explanation**</a>
+<a href="../assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Page 8, for more explanation**</a>
  
 
 ## Typical bioinformatics workflow of differential gene expression analysis {#typical-bioinformatics-workflow-of-differential-gene-expression-analysis}
 
-<img src="assets/workflow.png" alt="workflow" width="800">
+<img src="../assets/workflow.png" alt="workflow" width="800">
 
-<a href="assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Page 17, for more explanation**</a>
+<a href="../assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Page 17, for more explanation**</a>
   
 
 ### Dataset: GSE111972 (microglia, MS vs Control).
@@ -290,7 +290,7 @@ This loop runs fastp on all FASTQ files in the input directory to perform qualit
 
 When you run fastp, it automatically creates a comprehensive quality report in HTML format, see below a part of the file.
 
-<img src="assets/Fastp.png" alt="Fastp" width="600">
+<img src="../assets/Fastp.png" alt="Fastp" width="600">
 
 
 ## Step 4 - Mapping vs Aligning RNA-seq Reads {#step-4-mapping-vs-aligning-rna-seq-reads}
@@ -303,7 +303,7 @@ Several tools exist for aligning next-generation sequencing reads, such as **BWA
 
 GTF (Gene Transfer Format) and GFF (General Feature Format) are standardized file formats used to describe genomic features such as genes, exons, transcripts, and coding regions. Both formats provide the information needed by aligners and quantification tools to understand where genes are located on the genome. GTF is essentially a more strict and human-readable version of GFF2, using fixed column names and consistent attribute formatting, which makes it widely used in RNA-seq workflows (including STAR and featureCounts). GFF3, a newer version, is more flexible and supports hierarchical gene models, but some tools require conversion before use. In practice, GTF is preferred for RNA-seq expression analysis because it is simpler, more consistent across databases, and compatible with most RNA-seq tools.
 
-<a href="assets/Head_of_a_GTF_file.txt" target="_blank">**Head lines of a GTF file**</a>
+<a href="../assets/Head_of_a_GTF_file.txt" target="_blank">**Head lines of a GTF file**</a>
 
 **Building the Reference Genome (STAR Index)**
 
@@ -379,9 +379,9 @@ These contain tables summarizing gene, transcript, and exon structure.
 
 Once the reference genome index is prepared, we can align our trimmed FASTQ reads to the genome using STAR. In this step, STAR takes each cleaned sequencing read, finds the best matching location(s) in the indexed genome, and produces a **sorted BAM** file that records the exact alignment. Because RNA-seq reads may span exon–exon junctions, STAR performs splice-aware alignment, ensuring accurate mapping across introns. 
 
-<img src="assets/Alaigning_1.png" alt="Aligning to the transcriptome vs Genome" width="800">
+<img src="../assets/Alaigning_1.png" alt="Aligning to the transcriptome vs Genome" width="800">
 
-<a href="assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Page 20, for more explanation**</a>
+<a href="../assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Page 20, for more explanation**</a>
 
 We also enable --quantMode GeneCounts, which instructs STAR to generate preliminary per-gene read counts that will later help verify the library’s strandness. The output of this step includes aligned BAM files, gene count summaries, and STAR logs, all stored in the MS_microglia_STAR_aligned directory and ready for downstream quantification and differential expression analysis.
 
@@ -436,7 +436,7 @@ cat SRR6849240.Log.final.out
 The **cat** (concatenate) command in Linux displays file contents.
 
 
-<img src="assets/Log_final_out.png" alt="Log_final_out" width="700">
+<img src="../assets/Log_final_out.png" alt="Log_final_out" width="700">
 
 <span style="color:purple; font-weight:600;">Question: This sample shows ~89.7% uniquely mapped reads, ~9.6% multimapped reads, and almost no unmapped reads. Based on this STAR alignment summary, what can you conclude about the overall quality of this RNA-seq sample? Mention at least two indicators of good quality and one potential point to watch.</span>
 
@@ -630,7 +630,7 @@ You can check the **multiqc_all.html** output file by going to Ondemand, clickin
 
 Here is also an example multiQC output file:
 
-<a href="assets/multiqc_all_1.html" target="_blank">**Interactively browse read qualities, trimming stats, alignment rates, and featureCounts summaries!**</a>
+<a href="../assets/multiqc_all_1.html" target="_blank">**Interactively browse read qualities, trimming stats, alignment rates, and featureCounts summaries!**</a>
 
 <span style="color:purple; font-weight:600;">
 Question: Looking at the MultiQC report summary for all your samples:
@@ -757,8 +757,8 @@ This way, we correct the sequencing depth without being distorted by highly expr
 - **Memory per core:** 3400 MB
 - **Reservation:** ``
 
-<img src="assets/Rstudio_interactive.png" alt="Rstudio_interactive" width="800">
-<img src="assets/Rstudio_interactive3.png" alt="Rstudio_interactive3" width="800">
+<img src="../assets/Rstudio_interactive.png" alt="Rstudio_interactive" width="800">
+<img src="../assets/Rstudio_interactive3.png" alt="Rstudio_interactive3" width="800">
 
 Open a new R script once the R session is started and follow the steps as below:
 
@@ -851,7 +851,7 @@ dds <- DESeq(dds)                         # Normalization, dispersion estimation
 # Plot dispersion estimates
 plotDispEsts(dds)
 ```
-<img src="assets/Disp_plot.png" alt="Disp_plot" width="800">
+<img src="../assets/Disp_plot.png" alt="Disp_plot" width="800">
 
 **Dispersion Plot** shows:
 
@@ -872,7 +872,7 @@ A few black dots lie at extremely low dispersion values (near 1e−8). These typ
 # MA plot to visualize normalization effects
 plotMA(dds, ylim = c(-10, 10))
 ```
-<img src="assets/MAplot.png" alt="MAplot" width="800">
+<img src="../assets/MAplot.png" alt="MAplot" width="800">
 
 **MA plot:**
 
@@ -903,7 +903,7 @@ res <- results(
   independentFiltering = FALSE            # Keep all genes (no automatic filtering by mean counts)
 )
 ```
-<img src="assets/PCAplot.png" alt="PCAplot" width="600">
+<img src="../assets/PCAplot.png" alt="PCAplot" width="600">
 
 This PCA plot shows how your samples group based on overall gene-expression patterns after normalization and variance-stabilizing transformation.
 
@@ -1040,7 +1040,7 @@ p
 ggsave(file.path(out_dir, "volcano_DEGs.png"), p, width = 7, height = 5, dpi = 300)
 
 ```
-<img src="assets/DEGs_Volcano.png" alt="DEGs_Volcano" width="600">
+<img src="../assets/DEGs_Volcano.png" alt="DEGs_Volcano" width="600">
 
 **What log2 Fold Change (log2FC) Tells Us**
 
@@ -1162,7 +1162,7 @@ print(
 dev.off()  # close the graphics device and write the PNG file
 
 ```
-<img src="assets/GSEA.png" alt="GSEA" width="700">
+<img src="../assets/GSEA.png" alt="GSEA" width="700">
   
 
 ** Do not forget to cancel your interactive job after completing the tutorial at the end of WZ1 session.**
