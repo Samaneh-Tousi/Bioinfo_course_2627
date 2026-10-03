@@ -1,6 +1,6 @@
 # 1. Install R, RStudio, and some R packages
 
-- For your **personal laptop/PC** you can go to the official R/RStudio websites:
+If you are using your **personal laptop/PC** for this course, you can go to the official R/RStudio websites:
 
 
 <https://cran.r-project.org/>
