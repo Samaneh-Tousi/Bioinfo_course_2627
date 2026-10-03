@@ -1,0 +1,64 @@
+# 1. Install R, RStudio, and some R packages
+
+If you are using your **personal laptop/PC** for this course, you can go to the official R/RStudio websites:
+
+
+<https://cran.r-project.org/>
+
+Download and install the correct version for your operating system:
+
+- Windows
+- macOS
+- Linux
+
+After installation, go to the R installation folder, for example: **C:\Program Files\R\R-4.4.2\bin** (Replace R-4.4.2 with the version of R installed on your computer). Then double-click the R application file to check that R opens and works correctly. 
+When R opens, you should see the R version information on the first line.
+
+<p align="center">
+  <img src="../assets/R_session.png" width="600">
+</p>
+
+
+# 2. Install RStudio
+
+RStudio is an editor that makes it easier to write and run R code.
+
+Download the free, **non-commercial** version of RStudio Desktop from:
+
+<https://posit.co/download/rstudio-desktop/>
+
+Choose the installation link that matches your operating system.
+
+<p align="center">
+  <img src="../assets/RStudio_download_links.png" width="800">
+</p>
+
+-----
+
+If you are using <strong>UHasselt laptop/PC</strong>, please install R/RStudio via the <strong>UHasselt Software Center</strong>. Open the link in a new tab by right Click <a href="../assets/UHasselt%20Software%20Center.pdf" target="_blank" rel="noopener noreferrer">installation instructions</a>.
+
+**Important!** If you still **cannot** see the applications **CRAN R** and **RStudio** in the **UHasselt Software Center** after following the instructions, **please submit a ticket to the UHasselt Service Desk**.
+
+-----
+
+# 3. Create an RStudio project
+
+After installation, open RStudio.
+
+Using an RStudio project is recommended because it keeps your working directory organized.
+
+For that, please take these steps:
+
+```text
+File > Save workspace image to ~/.RData> New Directory > New Project> write Bulkseq_DEA at Directory name > click on Browse and choose a directory to save the R project
+```
+
+This creates an RStudio project in the directory you selected.
+
+Every time you want to practice the tutorial sessions, go to the folder where you saved the `Bulkseq_DEA` project and double-click the `Bulkseq_DEA.Rproj` file. This will open the project in RStudio.
+
+For each session of the R tutorial, you can create a new R script by clicking the first icon in the RStudio toolbar.
+
+When you save the script, it will be stored in your `Bulkseq_DEA` project folder. You can open it again and revise it at any time.
+
+
