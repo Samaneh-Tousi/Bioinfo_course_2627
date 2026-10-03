@@ -4,7 +4,9 @@
 
 Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measure gene expression by capturing and sequencing the entire RNA content of a biological sample. Unlike single-cell RNA-seq, which analyzes individual cells, bulk RNA-seq measures the average transcriptomic profile of all cells combined. This makes it powerful for studying tissue-level changes, disease states, treatment effects, and biological pathways.
 
-**what are the steps?**
+---
+
+# what are the steps?**
 
 1- RNA Extraction – Total RNA (or mRNA) is purified from tissue or cells.
 
@@ -17,7 +19,7 @@ Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measur
 <img src="../assets/Bulk_seq1.png" alt="Bulk_seq1" width="800">
 
 <a href="../assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Pages 4-9, for more explanation**</a>
-
+---
 
 **Modalities of Bulk RNA-seq**
 
