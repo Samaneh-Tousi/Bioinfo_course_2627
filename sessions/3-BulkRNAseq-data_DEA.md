@@ -1,6 +1,6 @@
 # Bulk RNA-seq Data and Differential Expression Analysis (DEA)
 
-## Introduction to Bulk RNA-seq {#introduction-to-bulk-rna-seq}
+## Introduction to Bulk RNA-seq
 
 Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measure gene expression by capturing and sequencing the entire RNA content of a biological sample. Unlike single-cell RNA-seq, which analyzes individual cells, bulk RNA-seq measures the average transcriptomic profile of all cells combined. This makes it powerful for studying tissue-level changes, disease states, treatment effects, and biological pathways.
 
@@ -8,13 +8,13 @@ Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measur
 
 # what are the steps?**
 
-1- RNA Extraction – Total RNA (or mRNA) is purified from tissue or cells.
+1- RNA Extraction: Total RNA (or mRNA) is purified from tissue or cells.
 
-2- Library Preparation – RNA molecules are fragmented, converted into cDNA, and barcoded using a specific library prep kit.
+2- Library Preparation: RNA molecules are fragmented, converted into cDNA, and barcoded using a specific library prep kit.
 
-3- Sequencing – Prepared libraries are sequenced on a high-throughput platform (e.g., Illumina).
+3- Sequencing: Prepared libraries are sequenced on a high-throughput platform (e.g., Illumina).
 
-4- Bioinformatics Analysis – Reads are quality-checked, trimmed, aligned to a reference genome, counted per gene, and statistically evaluated for differential expression.
+4- Bioinformatics Analysis: Reads are quality-checked, trimmed, aligned to a reference genome, counted per gene, and statistically evaluated for differential expression.
 
 <img src="../assets/Bulk_seq1.png" alt="Bulk_seq1" width="800">
 
