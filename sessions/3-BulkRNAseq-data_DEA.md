@@ -8,91 +8,23 @@ Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measur
 
 # what are the steps?
 
-1- RNA Extraction: Total RNA (or mRNA) is purified from tissue or cells.
+1- **RNA Extraction**: Total RNA (or mRNA) is purified from tissue or cells.
 
-2- Library Preparation: RNA molecules are fragmented, converted into cDNA, and barcoded using a specific library prep kit.
+2- **Library Preparation**: RNA molecules are fragmented, converted into cDNA, and barcoded using a specific library prep kit.
 
 <img src="../assets/Bulk_seq1.png" alt="Bulk_seq1" width="800">
 
 <a href="../assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Pages 4-9, for more explanation**</a>
 
-3- Sequencing: Prepared libraries are sequenced on a high-throughput platform (e.g., Illumina).
-
-4- Bioinformatics Analysis: Reads are quality-checked, trimmed, aligned to a reference genome, counted per gene, and statistically evaluated for differential expression.
-
----
-
-**Modalities of Bulk RNA-seq**
-
-Bulk RNA-seq can be performed in different modalities, depending on what part of the transcriptome is captured:
-
-**1. mRNA-seq (PolyA enrichment)**
-
-Selects poly-A–tailed mRNA.
-
-Captures mainly protein-coding genes.
-
-Most common in human studies.
-
-**2. Total RNA-seq (rRNA depletion)**
-
-Removes rRNA and keeps all other RNA types.
-
-Captures coding + noncoding RNAs (lncRNA, miRNA precursors, etc.).
-
-Preferred for degraded samples (e.g., FFPE tissue).
-
-**3. Strand-specific (directional) RNA-seq**
-
-Preserves information about which DNA strand a transcript originated from.
-
-Essential when antisense transcription or overlapping genes exist.
-
-Common kits: NEBNext Ultra Directional, Illumina TruSeq Stranded.
-
-**4. Single-end vs. Paired-end sequencing**
-
-**Single-end (SE)**: sequence one end of each fragment
-→ cheaper and sufficient for basic gene expression
-
-**Paired-end (PE)**: sequence both ends
-→ better for alternative splicing, isoform analysis, assembly
-
-<img src="../assets/SE_PE.png" alt="SE_PE" width="500">
-
-[**Read the reference, Paired-end vs Single-end sequencing (Illumina)**](https://www.illumina.com/science/technology/next-generation-sequencing/plan-experiments/paired-end-vs-single-read.html)
-
-**Library Preparation Kits**
-
-Different kits build RNA-seq libraries with distinct characteristics:
-
-| **Kit Name**                         | **Type**      | **Strandness**   | **Use Case**                       |
-| ------------------------------------ | ------------- | ---------------- | ---------------------------------- |
-| **NEBNext Ultra II Directional RNA** | mRNA/total    | Reverse-stranded | Most common for human bulk RNA-seq |
-| **Illumina TruSeq Stranded mRNA**    | PolyA mRNA    | Reverse-stranded | Gene expression, DE analysis       |
-| **Illumina TruSeq Total RNA**        | rRNA-depleted | Reverse-stranded | Noncoding RNA, degraded samples    |
-| **SMARTer Stranded Total RNA**       | FFPE-friendly | Forward-stranded | Clinical samples, low input        |
-| **RiboZero kits**                    | rRNA-depleted | Reverse-stranded | Microbiome + host, broad coverage  |
-
-These differences determine how reads should be interpreted and how tools like STAR, featureCounts, or kallisto handle strand orientation.
-
-**Sequencing Platforms**
-Most bulk RNA-seq data today is generated on Illumina platforms, which produce short, accurate reads with low error rates:
-
-**Illumina NovaSeq**: very high throughput, large studies
-
-**Illumina NextSeq**: medium throughput
-
-**Illumina MiSeq**: smaller experiments, pilot studies
-
-**The different steps of sequencing with Illumina’s sequencing by synthesis method:**
+3- **Sequencing**: Prepared libraries are sequenced on a high-throughput platform (e.g., Illumina).
 
 <img src="../assets/Illumina_seq.png" alt="Illumina_seq" width="800">
 
 <a href="../assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Page 8, for more explanation**</a>
- 
 
-## Typical bioinformatics workflow of differential gene expression analysis {#typical-bioinformatics-workflow-of-differential-gene-expression-analysis}
+4- **Bioinformatics Analysis**: Reads are quality-checked, trimmed, aligned to a reference genome, counted per gene, and statistically evaluated for differential expression.
+
+**Typical bioinformatics workflow of differential gene expression analysis** 
 
 <img src="../assets/workflow.png" alt="workflow" width="800">
 
