@@ -36,7 +36,7 @@ Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measur
 
 **FASTQ** files are text files commonly used to store raw sequencing data produced by next-generation sequencing technologies. Each sequencing read is recorded together with its nucleotide sequence (A, T, C, and G) and a corresponding quality score for each base, indicating how confident the sequencer is in that base call. FASTQ files are usually the starting point for many bioinformatics workflows, such as RNA-seq, whole-genome sequencing, and metagenomics.
 
-A typical Fastq file head lines:
+A typical FASTQ file starts with lines like these:
 
 ```
 @SRR6849240.1 1 length=76
@@ -113,225 +113,30 @@ Illumina machines use Phred+33 encoding, meaning the ASCII code of the character
 | <10     | Bad        | Likely sequencing error |
 
 
-**Quick quality checklist**
 
-| What to check    | Command                      | Expected                   |                     |
-| ---------------- | ---------------------------- | -------------------------- | ------------------- |
-| File format      | `zcat file.fastq.gz          | head -4`                   | 4-line read pattern |
-| Read length      | Count bases on line 2        | Usually 75–151 bp          |                     |
-| Quality encoding | Look at characters (A, E, J) | Likely Phred+33 (Illumina) |                     |
-| Typical pattern  | High → drop at end           | Normal for Illumina        |                     |
+## Mapping vs Aligning RNA-seq Reads
 
+Before measuring gene expression from RNA-seq data, we must determine where each sequencing read originated in the genome. This process is often called mapping or alignment. Mapping refers to finding the approximate genomic region a read comes from, while alignment describes the precise, base-by-base match between the read and the genome, including mismatches, gaps, or splice junctions. In RNA-seq, both are essential because transcripts contain exons separated by introns, so many reads span exon–exon boundaries and require a splice-aware aligner.
 
-<span style="color:purple; font-weight:600;">Question: Examine the FASTQ read above. Based on the sequence (A/C/T/G/N) and the quality string of ASCII symbols (A, E, /, <, #), what can you conclude about: 1-the presence of an “N” in the read, 2- the overall base-calling quality, 3- positions where sequencing quality drops, 4- and whether this read is likely to be kept or trimmed during QC?</span>
+Several tools exist for aligning next-generation sequencing reads, such as **BWA**, **Bowtie2**, **HISAT2**, and **STAR**. However, not all of them are suitable for RNA-seq. Tools like **BWA** or **Bowtie2** are excellent for DNA-seq but cannot model splicing. **HISAT2** and **STAR** are both splice-aware, but **STAR** has become the gold standard for bulk RNA-seq because it is exceptionally **fast**, **highly accurate**, and **specifically optimized to detect splice junctions**. 
 
+**STAR** uses two main reference genome files before mapping RNA-seq reads:
 
-## Step 3 - QC & trimming (fastp) {#step-3-qc-trimming-fastp}
+- **FASTA** file (.fa or .fasta): contains the reference genome DNA sequence.
+- **GTF** file (.gtf): contains the genome annotation, including the positions of genes, exons, transcripts, and splice junctions.
 
-**fastp** is an all-in-one FASTQ preprocessing tool that performs quality control (QC), adapter trimming, and filtering of sequencing reads, all in one fast, multithreaded program.
-
-It is often used as a faster, modern replacement for older tools like **FastQC** and **Trimmomatic**.
-
-```
-module load fastp/0.23.2-GCC-10.3.0
-IN="/scratch/leuven/377/vsc37707/Bioinfo_course_scratch/fastq"
-OUT="$VSC_DATA/Bioinfo_course/MS_microglia_fastp"
-mkdir -p "$OUT"
-
-for fq in "$IN"/SRR*.fastq.gz; do s=$(basename "${fq%.fastq.gz}"); echo "Running fastp on $s ..."; fastp -i "$fq" -o "$OUT/${s}.trimmed.fastq.gz" -h "$OUT/${s}_fastp.html" -j "$OUT/${s}_fastp.json" -w 18; done
-
-```
-**module load ...** → loads the tools needed for downloading and processing sequencing data
-
-**fastp command arguments**
-
--i → Input FASTQ file (raw sequencing reads)
-
--o → Output FASTQ file (trimmed and filtered reads)
-
--h → Generates an HTML quality report for each sample
-
--j → Generates a JSON (JavaScript Object Notation, a plain text file) report with detailed processing statistics
-
--w 18 → Uses 18 CPU threads to speed up processing
-
-basename → Extracts the sample name from the input file
-
-for ... do ... done → Loops through all FASTQ files matching SRR*.fastq.gz
-
-echo → Prints the name of the file currently being processed
-
-This loop runs fastp on all FASTQ files in the input directory to perform quality control, trimming, and filtering. For each sample, it produces a cleaned FASTQ file along with an HTML and JSON quality report.
-
-When you run fastp, it automatically creates a comprehensive quality report in HTML format, see below a part of the file.
-
-<img src="../assets/Fastp.png" alt="Fastp" width="600">
-
-
-## Step 4 - Mapping vs Aligning RNA-seq Reads {#step-4-mapping-vs-aligning-rna-seq-reads}
-
-Before we can measure gene expression from RNA-seq data, we must determine where each sequencing read originated in the genome. This process is often called mapping or alignment. Mapping refers to finding the approximate genomic region a read comes from, while alignment describes the precise, base-by-base match between the read and the genome, including mismatches, gaps, or splice junctions. In RNA-seq, both are essential because transcripts contain exons separated by introns, so many reads span exon–exon boundaries and require a splice-aware aligner.
-
-Several tools exist for aligning next-generation sequencing reads, such as **BWA**, **Bowtie2**, **HISAT2**, and **STAR**. However, not all of them are suitable for RNA-seq. Tools like **BWA** or **Bowtie2** are excellent for DNA-seq but cannot model splicing. **HISAT2** and **STAR** are both splice-aware, but **STAR** has become the gold standard for bulk RNA-seq because it is exceptionally fast, highly accurate, and specifically optimized to detect splice junctions. **STAR** builds a specialized index of the genome that enables rapid searching, and during alignment it breaks each read into smaller seeds, maps them efficiently, and reconstructs spliced alignments with high precision. It also produces useful outputs such as sorted **BAM** files, splice junction information, and optional gene-level counts when using --quantMode GeneCounts.
-
-**What Are GTF and GFF Annotation Files?**
-
-GTF (Gene Transfer Format) and GFF (General Feature Format) are standardized file formats used to describe genomic features such as genes, exons, transcripts, and coding regions. Both formats provide the information needed by aligners and quantification tools to understand where genes are located on the genome. GTF is essentially a more strict and human-readable version of GFF2, using fixed column names and consistent attribute formatting, which makes it widely used in RNA-seq workflows (including STAR and featureCounts). GFF3, a newer version, is more flexible and supports hierarchical gene models, but some tools require conversion before use. In practice, GTF is preferred for RNA-seq expression analysis because it is simpler, more consistent across databases, and compatible with most RNA-seq tools.
-
-<a href="../assets/Head_of_a_GTF_file.txt" target="_blank">**Head lines of a GTF file**</a>
-
-**Building the Reference Genome (STAR Index)**
-
-Before STAR can align RNA-seq reads, it must first build a genome index from the reference FASTA file and gene annotation (GTF) through the links below:
-
-- [Human reference genome (GRCh38, FASTA)](https://ftp.ensembl.org/pub/current/fasta/homo_sapiens/dna/Homo_sapiens.GRCh38.dna.primary_assembly.fa.gz)
-- [Human gene annotation (GRCh38, GTF)](https://ftp.ensembl.org/pub/current/gtf/homo_sapiens/Homo_sapiens.GRCh38.115.chr.gtf.gz)
-
-The human reference genome (GRCh38) **FASTA** and **GTF** files were downloaded from **Ensembl**, decompressed, and processed with STAR in ```genomeGenerate``` mode. This step produced a set of optimized index files stored in the ```Ref_genome``` directory.
-
-**To save time during the workshop, the reference genome and STAR index have already been prepared**. These files will be used in the next step to align the trimmed FASTQ reads.
-
-The STAR index serves as a searchable map that allows the aligner to efficiently locate and map sequencing reads to the genome.
-
-````
-cd /scratch/leuven/377/vsc37707/Bioinfo_course_scratch/Ref_genome
-````
-
-This indexing step only needs to be done once for each genome version and may take several minutes depending on the available computing resources. 
-
-** More explanation about Genome Index Files?**
-
-When STAR is run with `--runMode genomeGenerate`, it creates a directory containing all files required for alignment. These files together make up the **STAR genome index**.
-
-**Genome**
-- Binary-encoded reference genome.
-- Contains the full concatenated genomic sequence in STAR’s internal format.
-- One of the core index files required for alignment.
-
-**SA**
-- STAR’s suffix array, used for fast seed searching.
-- Typically large (comparable to or larger than `Genome`).
-
-**SAindex**
-- Supporting index for the suffix array.
-- Speeds up initial genome search steps.
-
-**Chromosome Metadata Files**
-
-| File | Description |
-|------|-------------|
-| `chrName` | Names of all chromosomes included in the index. |
-| `chrLength` | Length of each chromosome. |
-| `chrStart` | Offsets of chromosomes within the concatenated genome. |
-| `chrNameLength` | Length of each chromosome name string. |
-
-These files help STAR convert between internal coordinates and chromosome coordinates.
-
-**Annotation-Derived Files (if a GTF is provided)
-
-**sjdbList.out.tab**
-- List of splice junctions extracted from the annotation.
-- Used to improve spliced read alignment.
-
-**sjdbInfo.txt**
-- Metadata describing how splice junctions were processed and incorporated.
-
-**sjdbN.txt**
-- Total number of splice junctions included.
-
-**Optional (STAR version–dependent)**
-- `geneInfo.tab`
-- `transcriptInfo.tab`
-- `exonInfo.tab`  
-These contain tables summarizing gene, transcript, and exon structure.
-
-**genomeParameters.txt
-- Records the parameters used during index generation.
-- Includes values for genome size, number of chromosomes, STAR version, and indexing parameters such as `genomeSAindexNbases` and `sjdbOverhang`.
-
-
-**Aligning Reads to the Genome with STAR**
-
-Once the reference genome index is prepared, we can align our trimmed FASTQ reads to the genome using STAR. In this step, STAR takes each cleaned sequencing read, finds the best matching location(s) in the indexed genome, and produces a **sorted BAM** file that records the exact alignment. Because RNA-seq reads may span exon–exon junctions, STAR performs splice-aware alignment, ensuring accurate mapping across introns. 
+STAR first uses the FASTA and GTF files to build a **genome index**. It then maps the sequencing reads from FASTQ files to this indexed reference genome. The **GTF** annotation helps **STAR** recognize known exon boundaries and splice junctions, which is especially important for RNA-seq read alignment.
 
 <img src="../assets/Alaigning_1.png" alt="Aligning to the transcriptome vs Genome" width="800">
 
-<a href="../assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Page 20, for more explanation**</a>
-
-We also enable --quantMode GeneCounts, which instructs STAR to generate preliminary per-gene read counts that will later help verify the library’s strandness. The output of this step includes aligned BAM files, gene count summaries, and STAR logs, all stored in the MS_microglia_STAR_aligned directory and ready for downstream quantification and differential expression analysis.
-
-This command aligns trimmed RNA-seq reads to the reference genome using STAR and produces sorted BAM files and gene-level count summaries for each sample.
-
-
-```
-module load STAR/2.7.10a-GCC-10.3.0
-IDX="/scratch/leuven/377/vsc37707/Bioinfo_course_scratch/Ref_genome"
-IN="$VSC_DATA/Bioinfo_course/MS_microglia_fastp"
-OUT="$VSC_DATA/Bioinfo_course/MS_microglia_STAR_aligned"
-mkdir -p "$OUT"
-
-for fq in "$IN"/*.sub5M.trimmed.fastq.gz; do s=$(basename "$fq" .sub5M.trimmed.fastq.gz); echo "Aligning $s ..."; STAR --runThreadN 18 --genomeDir "$IDX" --readFilesIn "$fq" --readFilesCommand zcat --outFileNamePrefix "$OUT/${s}." --outSAMtype BAM SortedByCoordinate --quantMode GeneCounts; done
-
-```
-STAR/2.7.10a is loaded.
-
-GCC-10.3.0 is simply the compiler version used to build the STAR binary at the cluster.
-
-**STAR arguments**
-
-**--runThreadN 18**
-Uses 18 CPU threads to speed up alignment.
-
-**--genomeDir "$IDX"**
-Points to the STAR genome index directory.
-
-**--readFilesIn "$fq"**
-Specifies the input FASTQ file.
-
-**--readFilesCommand zcat**
-Decompresses .gz files on the fly during alignment.
-
-**--outFileNamePrefix "$OUT/${s}."**
-Sets the output filename prefix using the sample name.
-
-**--outSAMtype BAM SortedByCoordinate**
-Outputs alignments as a BAM file sorted by genomic coordinate.
-
-**--quantMode GeneCounts**
-Generates gene-level read counts for each sample.
-
-Check metrics in the STAR output directory:
-
-```
-cd $VSC_DATA/Bioinfo_course/MS_microglia_STAR_aligned
-
-cat SRR6849240.Log.final.out
-
-```
-The **cat** (concatenate) command in Linux displays file contents.
-
-
-<img src="../assets/Log_final_out.png" alt="Log_final_out" width="700">
-
-<span style="color:purple; font-weight:600;">Question: This sample shows ~89.7% uniquely mapped reads, ~9.6% multimapped reads, and almost no unmapped reads. Based on this STAR alignment summary, what can you conclude about the overall quality of this RNA-seq sample? Mention at least two indicators of good quality and one potential point to watch.</span>
-
-**BAM files: What they are and how to inspect them?**
-
-A BAM file (Binary Alignment/Map) is the compressed binary version of a SAM file, which stores read alignments produced by tools like STAR, HISAT2, or BWA. Each record in a BAM file contains information about where a sequencing read aligns in the genome, its mapping quality, strand, cigar string (how it aligns), and more. Because BAM files are binary, you cannot open them directly with a text editor. Instead, you use tools such as samtools to view or inspect them.
-
-To view just the first few alignment lines:
-
-```
-module load SAMtools/1.13-GCC-10.3.0
-samtools view SRR6849240.Aligned.sortedByCoord.out.bam | head -20
-```
-
-The command will let you quickly look at the first 20 alignments, without scrolling through the entire file.
+**STAR** produces **BAM** files containing the sequencing reads after they have been aligned to the reference genome. **BAM** files store information such as where each read maps, the alignment quality, and other alignment details.
 
 **Example interpretation of a BAM file**
+
 ```less
 SRR6849240.5225765   0   1   14518   0   76M   *   0   0   CCCCGC...GTCA   AAAAAE...E/E/   NH:i:8  HI:i:1  AS:i:74  nM:i:0
 ```
+
 **SRR6849240.5225765** → Read name
 
 **0** → FLAG = primary alignment, forward strand
@@ -356,58 +161,11 @@ SRR6849240.5225765   0   1   14518   0   76M   *   0   0   CCCCGC...GTCA   AAAAA
 
 **nM:i:0** → Number of mismatches = 0 (perfect match)
  
- 
-## Step 5 - Strandness check {#step-5-strandness-check}
+---- 
 
-Verifying library strandness is an important quality-control step in RNA-seq analysis, because different library preparation kits produce reads that originate from either the forward or reverse strand of the original transcript. The NEBNext Ultra Directional kit used in this dataset is expected to generate reverse-stranded libraries, but STAR makes it easy to confirm this empirically. Each STAR alignment produces a ReadsPerGene.out.tab file containing read counts for unstranded (column 2), forward-strand (column 3), and reverse-strand (column 4) alignments. By summing columns 3 and 4 for each sample, we compute the fraction of reads mapping to each strand. If the reverse fraction is much higher than the forward fraction, the dataset is reverse-stranded which matches the expected behavior of NEBNext. This confirmation ensures that we correctly specify -s 2 (reverse-stranded) in featureCounts and downstream analyses.
+## Quantifying Gene Expression by featureCounts
 
-<span style="color: purple; font-weight:600;">Question: If mRNAs are always transcribed from the antisense (template) DNA strand, how is it possible that RNA-seq kits produce “forward-stranded”, “reverse-stranded”, or “unstranded” libraries?</span>
-
-**Answer:** Because strandness is not determined by biology, it is determined by the library preparation kit.
-During RNA-seq library prep, several biochemical steps (cDNA synthesis, second-strand digestion, amplification) can preserve, invert, or erase the original strand orientation.
-
-For example, the NEBNext Ultra Directional kit used in this dataset incorporates dUTP into the second cDNA strand and selectively removes it, causing reads to map in the reverse orientation relative to the gene → a reverse-stranded library (-s 2).
-So even though RNA comes from only one DNA strand, the library prep protocol determines how reads align, not the transcription process itself.
-
-```
-cd "$VSC_DATA/Bioinfo_course/MS_microglia_STAR_aligned"
-
-OUT=strandness_from_STAR.tsv; printf "sample\tforward_counts(col3)\treverse_counts(col4)\tforward_frac\treverse_frac\n" > "$OUT"; for f in *.ReadsPerGene.out.tab; do s=$(basename "$f" .ReadsPerGene.out.tab); awk -v S="$s" 'NR>4 {f+=$3; r+=$4} END {t=f+r; if(t==0)t=1; printf "%s\t%.0f\t%.0f\t%.3f\t%.3f\n", S, f, r, f/t, r/t}' "$f"; done >> "$OUT"; cat "$OUT"
-
-```
-
-**Strandness summary command arguments**
-
-**awk -v S="$s"**
-Passes the sample name to awk as a variable. awk in Linux is a powerful command-line tool used for searching, filtering, and processing text files.
-
-**'NR>4 {f+=$3; r+=$4}**
-Skips the first 4 header lines and sums:
-
-**column 3 → forward-strand counts**
-
-**column 4 → reverse-strand counts**
-
-**END {t=f+r; if(t==0)t=1; ... }**
-Calculates the total number of reads and avoids division by zero.
-
-**printf "%s\t%.0f\t%.0f\t%.3f\t%.3f\n", S, f, r, f/t, r/t**
-Prints one line per sample showing:
-forward read count
-reverse read count
-fraction of forward reads
-fraction of reverse reads
-
-**done >> "$OUT"**
-Appends all results to the output file.
-
-**cat "$OUT"**
-Prints the final table to the terminal.
-
-Then if reverse fraction is higher than forward → use **-s 2** arguments at featureCounts running.
-
-## Step 6 - Quantifying Gene Expression by featureCounts {#step-6-quantifying-gene-expression-by-featurecounts}
-
+featureCounts quantifies gene expression by counting how many aligned RNA-seq reads overlap each gene. It uses the aligned BAM files together with a GTF annotation file and produces a gene count matrix, which can then be used for downstream differential expression analysis.
 Although featureCounts is one of the fastest and most widely used tools for counting reads that overlap annotated genes, several other methods exist depending on the analysis needs.
 
 | Tool                            | Type                                           | Input                  | Speed                  | Outputs                      | Strengths                                                                | Limitations                                  |
@@ -420,487 +178,1059 @@ Although featureCounts is one of the fastest and most widely used tools for coun
 | **Salmon**                      | Alignment-free / quasi-mapping quantification  | FASTQ                  |   **Very fast**        | Transcript-level TPM, counts | Bias correction; modern, accurate                                        | Also requires tximport for DEA               |
 
 
-In this step, we generate gene-level read counts from the aligned BAM files using featureCounts, a fast and widely used quantification tool from the Subread package. featureCounts assigns aligned reads to genomic features (typically exons) based on the annotation file (GTF). We specify -s 2 because our libraries are reverse-stranded, as confirmed in the previous step. Only reads aligning to the antisense strand of genes will be counted. The command produces a raw count table (featureCounts_counts.txt) that includes metadata columns and full file paths; therefore, an additional awk script is used to clean the matrix, remove extra columns, and extract sample names. The result in **featureCounts_counts_matrix.tsv** is a clean, tab-delimited matrix suitable for downstream analysis in DESeq2, edgeR, or similar tools.
+# Bulk RNA-seq Differential Expression and Pathway Enrichment Analysis in R/RStudio
 
-```
-module load Subread/2.0.3-GCC-10.3.0
-GTF="/scratch/leuven/377/vsc37707/Bioinfo_course_scratch/Ref_genome/Homo_sapiens.GRCh38.115.chr.gtf"
-ALIGN_DIR="$VSC_DATA/Bioinfo_course/MS_microglia_STAR_aligned"
-OUTDIR="$VSC_DATA/Bioinfo_course/MS_microglia_featureCounts"
-mkdir -p "$OUTDIR"
+## Download the input count matrix
 
-featureCounts -T 18 -s 2 -t exon -g gene_id -a "$GTF" -o "$OUTDIR/featureCounts_counts.txt" "$ALIGN_DIR"/*.Aligned.sortedByCoord.out.bam
+Before starting the analysis, download the featureCounts gene-level count matrix.
 
-```
+Open the [`assets`](../assets) folder in this repository and click the file, then click on download icon at the right side.
 
-**featureCounts command arguments**
-
-**-T 18**
-Uses 18 CPU threads to speed up counting.
-
-**-s 2**
-Indicates the data is reverse-stranded
-(0 = unstranded, 1 = forward-stranded, 2 = reverse-stranded)
-
-**-t exon**
-Counts reads that overlap exons.
-
-**-g gene_id**
-Groups exons by the gene_id attribute in the GTF file so counts are summarized per gene.
-
-**-a "$GTF"**
-Specifies the gene annotation file (GTF format).
-
-**-o "$OUTDIR/featureCounts_counts.txt"**
-Sets the output file name.
-
-**"$ALIGN_DIR"/*.Aligned.sortedByCoord.out.bam**
-Inputs all sorted BAM alignment files in the directory.
-
-
-This next command line reformats the output file from featureCounts into a clean count matrix suitable for downstream analysis in R. The script extracts gene IDs and sample names from the featureCounts output, removes file path information from the column headers, and outputs a table where rows represent genes and columns represent samples with their corresponding read counts. The result is saved as a tab-separated file (featureCounts_counts_matrix.tsv) that can be directly loaded into R for differential expression analysis.
-
-```
-awk 'NR==2{printf "gene"; for(i=7;i<=NF;i++){g=$i; sub(/^.*\//,"",g); sub(/\.Aligned\.sortedByCoord\.out\.bam$/,"",g); printf "\t" g} printf "\n"; next} NR>2{printf "%s", $1; for(i=7;i<=NF;i++) printf "\t%s", $i; printf "\n"}' "$OUTDIR/featureCounts_counts.txt" > "$OUTDIR/featureCounts_counts_matrix.tsv"
-
+```text
+featureCounts_counts_matrix.tsv
 ```
 
+---
 
-**Raw counts vs normalized expression units**
+# Differential Expression Analysis and Enrichment Analysis
 
-Raw read counts tell you how many sequencing reads mapped to each gene, and they are the correct input for statistical models like DESeq2. However, raw counts cannot be directly compared across genes or samples because gene lengths and sequencing depth differ. Normalized units such as CPM, RPKM/FPKM, and TPM adjust the counts to make expression values more comparable.
+Once we have a clean gene-level count matrix, the next step is **differential expression analysis**, also called **DEA**.
 
-| Measure        | Full Name                          | Normalizes for Sequencing Depth? | Normalizes for Gene Length? | Typical Use Case                        | Common Tools That Generate It                                                  |
-| -------------- | ---------------------------------- | -------------------------------- | --------------------------- | --------------------------------------- | ------------------------------------------------------------------------------ |
-| **Raw Counts** | –                                  | ❌ No                            | ❌ No                       | Differential expression (DESeq2, edgeR) | **featureCounts**, **HTSeq-count**, **STAR GeneCounts**, **RSEM (raw counts)** |
-| **CPM**        | Counts Per Million                 | ✔️ Yes                           | ❌ No                       | Filtering; within-sample comparison     | **edgeR**, **limma**, **custom R scripts**                                     |
-| **RPKM**       | Reads Per Kilobase per Million     | ✔️ Yes                           | ✔️ Yes                      | In single-end RNA-seq, compare expression between genes within the same sample | **RSEM**, older pipelines, some custom scripts                                 |
-| **FPKM**       | Fragments Per Kilobase per Million | ✔️ Yes                           | ✔️ Yes                      | In paired-end RNA-seq, compare expression between genes within the same sample | **Cufflinks**, **RSEM**, some aligner-quant tools                              |
-| **TPM**        | Transcripts Per Million            | ✔️ Yes                           | ✔️ Yes                      | Cross-sample expression comparison      | **Salmon**, **Kallisto**, **RSEM**, **tximport (derived)**                     |
+DEA tests which genes show statistically significant changes in expression between conditions, for example:
 
-
-## Step 7 - MultiQC summary report {#step-7-multiqc-summary-report}
-
-MultiQC is a tool that scans the output files from many bioinformatics programs (such as FastQC, fastp, STAR, and featureCounts) and compiles them into one interactive HTML report. Instead of checking each tool’s results separately, MultiQC gives you a single overview of sample quality, trimming performance, alignment statistics, and counting summaries making it much easier to detect problems or compare samples side-by-side.
-
-```
-module load MultiQC/1.11-foss-2021a
-
-FASTP_DIR="$VSC_DATA/Bioinfo_course/MS_microglia_fastp"
-STAR_DIR="$VSC_DATA/Bioinfo_course/MS_microglia_STAR_aligned"
-FC_DIR="$VSC_DATA/Bioinfo_course/MS_microglia_featureCounts"
-MQC_OUT="$VSC_DATA/Bioinfo_course/MS_microglia_MultiQC"
-
-
-mkdir -p "$MQC_OUT"
-
-
-multiqc -o "$MQC_OUT" -n multiqc_all "$FASTP_DIR" "$STAR_DIR" "$FC_DIR"
-
+```text
+MS vs Control
 ```
 
-Outputs:
+DEA tools work on **raw counts**, model the variability between biological replicates, apply normalization, and perform statistical testing.
 
-You can check the **multiqc_all.html** output file by going to Ondemand, clicking on **Files** tab at top of the page and opening the Data directory and exploring the file in **Bioinfo_course folder** under **MS_microglia_MultiQC**
+The most widely used tools in bulk RNA-seq are:
 
-Here is also an example multiQC output file:
+- DESeq2
+- edgeR
+- limma-voom
 
-<a href="../assets/multiqc_all_1.html" target="_blank">**Interactively browse read qualities, trimming stats, alignment rates, and featureCounts summaries!**</a>
+They all aim to answer the same question:
 
-<span style="color:purple; font-weight:600;">
-Question: Looking at the MultiQC report summary for all your samples:
-1. Identify one sample that appears as a potential outlier in terms of sequencing depth, duplication rate or GC content.  
-2. What criteria did you use to flag that sample as unusual?  
-3. What are plausible **biological** or **technical** reasons for this deviation?  
-4. Based on what you see in the report, would you exclude this sample from your downstream differential expression analysis? Why or why not?
+> Which genes are differentially expressed?
 
+However, they differ in how they normalize counts, model variance, and handle different experimental designs.
 
-## Step 8 - Differential expression analysis (DEA) and Enrichment analysis (GSEA) {#step-8-differential-expression-analysis-dea-and-enrichment-analysis-gsea}
+A key point is that **biological replicates are essential** for reliable statistics.  
+Technical replicates are usually merged at the count level instead of being treated as independent samples.
 
-Once we have a clean gene-level count matrix, the next step is differential expression analysis (DEA), testing which genes show statistically significant changes in expression between conditions (e.g. MS vs Control). DEA tools work on raw counts, model the variability between biological replicates, and apply appropriate normalization and statistical tests. The most widely used tools in bulk RNA-seq are DESeq2, edgeR, and limma-voom. They all aim to answer the same question **“which genes are differentially expressed?”**, but differ in how they normalize counts, model variance, and what experimental designs they are best suited for. A key point is that biological replicates are essential for reliable statistics, while technical replicates are usually merged at the count level rather than treated as independent samples.
+---
 
-**Common DEA tools and when to use them**
+# Common DEA Tools and When to Use Them
 
-| Tool                             | Input                                      | Normalization method                                    | Pros                                                                                                                      | Cons                                                                              | Best for…                                                                                                                                     |
-| -------------------------------- | ------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| **DESeq2**                       | Raw counts (integer)                       | Size factors estimated from the median-of-ratios method | Very robust; intuitive; excellent for typical RNA-seq designs; built-in shrinkage of fold changes; great documentation    | Slower on very large datasets; primarily R / Bioconductor                         | **Small–moderate sample sizes** (e.g. 3–10 biological replicates per group), simple or moderately complex designs (2+ conditions, covariates) |
-| **edgeR**                        | Raw counts (integer)                       | **TMM** (Trimmed Mean of M values) normalization        | Very flexible; handles complex designs, GLMs, and low replicate numbers; good for count filtering and dispersion modeling | Syntax a bit more technical; results depend strongly on filtering choices         | Datasets with **few replicates** (e.g. 2–3 per group) or **complex experimental designs** (batch, interactions, paired samples)               |
-| **limma-voom**                   | Raw counts → logCPM with precision weights | Library-size scaling + voom mean–variance modeling      | Extremely fast; powerful for **larger** sample sizes; great for multi-factor designs and microarray-like workflows        | Less ideal for very low replicate numbers; assumes good mean–variance modeling    | **Larger studies** (e.g. >10 samples per group), multi-factor designs, when you want fast linear-model based analysis                         |
-| **Others (e.g. NOISeq, sleuth)** | Varies                                     | Varies (often built-in)                                 | Can be useful in special cases or for specific pipelines                                                                  | Less standard; fewer community examples; sometimes require transcript-level input | Specialized workflows; usually not first choice for standard bulk RNA-seq                                                                     |
+| Tool | Input | Normalization method | Pros | Cons | Best for |
+|---|---|---|---|---|---|
+| **DESeq2** | Raw counts | Median-of-ratios size factors | Robust, intuitive, excellent for typical RNA-seq designs, built-in fold-change shrinkage, strong documentation | Slower on very large datasets | Small to moderate sample sizes, simple or moderately complex designs |
+| **edgeR** | Raw counts | TMM normalization | Flexible, handles complex designs, GLMs, low replicate numbers, strong dispersion modeling | More technical syntax; sensitive to filtering choices | Few replicates or complex designs with batch, interaction, or paired samples |
+| **limma-voom** | Raw counts converted to logCPM with precision weights | Library-size scaling plus voom mean-variance modeling | Very fast, powerful for larger sample sizes and multi-factor designs | Less ideal for very low replicate numbers | Larger studies and multi-factor designs |
 
-<span style="color:purple; font-weight:600;">
-Question: Imagine you have 10 biological replicates per condition, collected at two different time points, and there are some confounding variables across replicates (such as donor effects or batch differences).
-Based on this study design, which differential expression analysis tool would be the most appropriate (DESeq2, edgeR, or limma-voom), and why?
-</span>
+---
 
-** A mini-diagram of DESeq2 DEA**
+## Question
 
-```scss
+Imagine you have **10 biological replicates per condition**, collected at **two different time points**, and there are confounding variables across replicates, such as donor effects or batch differences.
 
-Raw counts
-    │
-    ▼
-Normalization (size factors)
-    │
-    ▼
-Dispersion estimation (how much genes vary)
-    │
-    ▼
-Model fitting (compare MS vs Control)
-    │
-    ▼
-Statistical test (Wald test)
-    │
-    ▼
-Significant difference?
-    ├── Yes → DEG (uses log2FC + padj)
-    └── No  → Not a DEG
+Which DEA tool would be most appropriate: **DESeq2**, **edgeR**, or **limma-voom**, and why?
+
+A good answer would be:
+
+> **limma-voom** or **DESeq2** could both be appropriate, but **limma-voom** is especially attractive for larger multi-factor designs because it is fast and works well with linear models, covariates, batches, donor effects, and time points. DESeq2 can also model covariates and is very robust, especially for moderate sample sizes. edgeR is also valid but is often especially useful when replicate numbers are low or when flexible GLM-based modeling is needed.
+
+---
+
+# Common RNA-seq Normalization Methods
+
+RNA-seq samples usually have different sequencing depths.  
+For example, one sample may have 20 million reads while another has 35 million reads.
+
+Normalization adjusts for these differences so that expression values can be compared fairly across samples.
+
+Different RNA-seq tools use different normalization strategies.
+
+---
+
+## 1. CPM Normalization
+
+**CPM** means **counts per million**.
+
+It adjusts each sample based on its total library size.
+
+The formula is:
+
+```text
+CPM = raw count / total mapped reads in the sample × 1,000,000
 ```
 
-**How DESeq2 Normalizes RNA-seq Counts**
+Example:
 
-DESeq2 uses a method called **median-of-ratios normalization** by calculating **size factor**, wich can correct the differences in sequencing depth between samples so they can be fairly compared.
+```text
+Gene count = 500
+Total sample counts = 10,000,000
 
-**Step1**- Create a reference for each gene
+CPM = 500 / 10,000,000 × 1,000,000
+CPM = 50
+```
+
+This means the gene has 50 counts per million reads.
+
+CPM is useful for:
+
+- basic expression comparison
+- exploratory plots
+- filtering low-expression genes
+- visualization
+
+However, CPM alone does not fully correct for **composition bias**.
+
+Composition bias happens when a few highly expressed genes take up a large fraction of reads in one sample.  
+This can make the remaining genes look artificially lower, even if they did not biologically change.
+
+In edgeR, CPM values can be calculated using:
+
+```r
+cpm_values <- cpm(dge)
+```
+
+Log-transformed CPM is often used for visualization:
+
+```r
+log_cpm_values <- cpm(dge, log = TRUE)
+```
+
+---
+
+## 2. TMM Normalization
+
+**TMM** means **Trimmed Mean of M values**.
+
+TMM is used by **edgeR**.
+
+TMM corrects for:
+
+- different sequencing depths
+- RNA composition bias between samples
+
+For example, imagine two samples have similar total read numbers, but in one sample a small number of genes are extremely highly expressed.  
+Those genes consume a large proportion of the sequencing reads.  
+As a result, other genes may appear lower in that sample even when they did not truly decrease.
+
+TMM solves this by comparing each sample to a reference sample and estimating a normalization factor.
+
+The method works by:
+
+1. Comparing gene expression ratios between samples
+2. Removing genes with extreme expression differences
+3. Removing genes with very high or very low expression
+4. Calculating a trimmed mean of the remaining log-ratios
+5. Using this trimmed mean as a normalization factor
+
+In edgeR:
+
+```r
+dge <- calcNormFactors(dge, method = "TMM")
+```
+
+After TMM normalization, edgeR stores normalization factors in:
+
+```r
+dge$samples
+```
+
+TMM is especially useful when:
+
+- RNA composition differs between samples
+- there are strong expression differences
+- only a subset of genes is highly expressed
+- edgeR or limma-voom workflows are used
+
+---
+
+## 3. Median-of-Ratios Size Factor Normalization
+
+**Median-of-ratios normalization** is used by **DESeq2**.
+
+DESeq2 does not simply divide by total library size.  
+Instead, it estimates a **size factor** for each sample.
+
+The goal is to correct for sequencing depth while reducing the influence of highly expressed genes.
+
+---
+
+### Step 1: Create a Reference for Each Gene
 
 For each gene, DESeq2 calculates the **geometric mean** of its counts across all samples.
 
 Example:
+
+```text
 Gene A counts = 10, 20, 5
-Geometric mean = √[10 × 20 × 5] ≈ 10.
 
-This gives a “typical” value for each gene.
-
-**Step2**- Compare each sample to this reference
-For every gene in a sample:
-```ini
-ratio = (gene count in sample) / (geometric mean of that gene)
+Geometric mean = cube root of 10 × 20 × 5
+Geometric mean ≈ 10
 ```
-Example for sample 1:
 
-Gene A = 10 → ratio = 10/10 = 1
+This gives a typical reference value for each gene.
 
-Gene B = 100 → ratio = 100/50 = 2
+---
 
-Gene C = 5 → ratio = 5/10 = 0.5
+### Step 2: Calculate Ratios
 
-This tells us whether the sample has more or fewer reads than “typical.”
+For each sample, DESeq2 divides each gene count by the gene’s geometric mean.
 
-**Step3**- Take the median ratio → this becomes the size factor
-DESeq2 takes the median of all ratios for a sample.
+```text
+ratio = gene count in sample / geometric mean of that gene
+```
 
-Example: ratios = {1, 2, 0.5}
-Sorted = {0.5, 1, 2}
-Median = 1
+Example for one sample:
 
-This number (size factor) tells how much bigger or smaller the library is compared to the others.
+```text
+Gene A = 10  → ratio = 10 / 10 = 1
+Gene B = 100 → ratio = 100 / 50 = 2
+Gene C = 5   → ratio = 5 / 10 = 0.5
+```
 
-A size factor > 1 → sample has more reads than average
+---
 
-A size factor < 1 → sample has fewer reads
+### Step 3: Take the Median Ratio
 
-**Step4**- Normalize the counts
+DESeq2 takes the median of all ratios in each sample.
+
+Example:
+
+```text
+ratios = 1, 2, 0.5
+sorted ratios = 0.5, 1, 2
+median = 1
+```
+
+This median becomes the **size factor**.
+
+```text
+size factor > 1 → sample has more reads than average
+size factor < 1 → sample has fewer reads than average
+```
+
+---
+
+### Step 4: Normalize the Counts
 
 Finally:
 
-```matlab
+```text
 normalized count = raw count / size factor
 ```
+
 Example:
 
+```text
 Raw count = 200
-
 Size factor = 2
 
 Normalized count = 200 / 2 = 100
-
-Now samples with bigger or smaller sequencing depth are adjusted to the same scale.
-
-This way, we correct the sequencing depth without being distorted by highly expressed genes. It assumes most genes do not change dramatically between samples and makes gene counts comparable across samples before statistical testing.
-
-
-**For starting the next steps, first stop the current shell job through onDemand "My Interactive session" tab.**
-
-- Launch **RStudio Server** on the **wICE cluster** using **R/4.4.1-gfbf-2023b** through onDemand VSC portal.  
-- Load the module: `R-bundle-Bioconductor` (for additional Bioconductor packages).
-- **Partition:** `batch_icelake`
-- **Account:** `lp_h_edu_bioinformatics2025`
-- **Walltime:** 1 hour
-- **Number of nodes:** 1
-- **Processes per node:** 4
-- **Cores per task:** 1
-- **Memory per core:** 3400 MB
-- **Reservation:** ``
-
-<img src="../assets/Rstudio_interactive.png" alt="Rstudio_interactive" width="800">
-<img src="../assets/Rstudio_interactive3.png" alt="Rstudio_interactive3" width="800">
-
-Open a new R script once the R session is started and follow the steps as below:
-
-**Install packages only if they are not already installed**
-
-```r
-# Load the required packages
-
-library(DESeq2)          # Differential gene expression analysis
-library(readr)           # Fast reading of tabular data
-library(dplyr)           # Data manipulation (filter, select, mutate, etc.)
-library(ggplot2)         # Data visualization using the grammar of graphics
-library(ggrepel)         # Improved label placement for ggplot2
-library(biomaRt)         # Gene annotation and ID mapping via Ensembl
-library(clusterProfiler) # Functional enrichment (GO, KEGG, pathways)
-library(msigdbr)         # Access to MSigDB gene sets
-library(org.Hs.eg.db)    # Human gene annotation database
-library(enrichplot)      # Visualization of enrichment analysis results  
-
 ```
-**Setting up input and output directories in R**
+
+This method assumes that most genes are not differentially expressed.  
+Because it uses the median instead of the total count, it is less affected by a few extremely highly expressed genes.
+
+In DESeq2, size factors can be viewed using:
+
 ```r
-# -------------------------------------------------------------
-# Define input and output paths for the analysis
-# -------------------------------------------------------------
+sizeFactors(dds)
+```
 
-# Build the full path to the featureCounts matrix:
-# - Sys.getenv("VSC_DATA") retrieves your VSC_DATA environment variable,
-#   which points to your personal data directory on the cluster.
-# - file.path() safely constructs a valid path across systems.
-counts_path <- file.path(
-  Sys.getenv("VSC_DATA"),
-  "Bioinfo_course/MS_microglia_featureCounts/featureCounts_counts_matrix.tsv"
+Normalized counts can be extracted using:
+
+```r
+normalized_counts <- counts(dds, normalized = TRUE)
+```
+
+---
+
+# Comparison of CPM, TMM, and Median-of-Ratios
+
+| Method | Used by | Main idea | Best used for |
+|---|---|---|---|
+| **CPM** | edgeR, general RNA-seq workflows | Divides counts by total library size and scales to one million | Simple expression comparison, filtering, exploratory plots |
+| **TMM** | edgeR, limma-voom | Corrects library size and composition bias using trimmed log-ratios | Differential expression workflows with edgeR or limma-voom |
+| **Median-of-ratios size factors** | DESeq2 | Uses median gene-level ratios to estimate sample-specific size factors | Differential expression workflows with DESeq2 |
+
+---
+
+## Important Note
+
+For differential expression testing:
+
+- **DESeq2 expects raw counts**
+- **edgeR expects raw counts**
+- **limma-voom expects raw counts**
+
+Do not input already normalized CPM values into DESeq2 or edgeR for DEA testing.
+
+Normalization is performed internally by the analysis method.
+
+---
+
+# Mini Diagram of DESeq2 DEA
+
+```text
+Raw counts
+    │
+    ▼
+Normalization using size factors
+    │
+    ▼
+Dispersion estimation
+    │
+    ▼
+Model fitting
+    │
+    ▼
+Statistical test
+    │
+    ▼
+Significant difference?
+    ├── Yes → DEG
+    └── No  → Not a DEG
+```
+
+---
+
+# 1. Install Required Packages
+
+You only need to install packages **once**.
+
+After installation, you only need to load them using `library()`.
+
+Repeatedly reinstalling packages is unnecessary and may cause problems.
+
+```r
+# ============================================================
+# Install CRAN packages only if missing
+# ============================================================
+
+cran_packages <- c(
+  "tidyverse",
+  "readr",
+  "dplyr",
+  "ggplot2",
+  "ggrepel",
+  "pheatmap",
+  "RColorBrewer",
+  "tibble",
+  "enrichR"
 )
 
-# Define an output directory where all DEA results and plots will be saved
-out_dir <- file.path(
-  Sys.getenv("VSC_DATA"),
-  "Bioinfo_course/MS_microglia_DEA"
+for (pkg in cran_packages) {
+  if (!requireNamespace(pkg, quietly = TRUE)) {
+    install.packages(pkg)
+  }
+}
+
+
+# ============================================================
+# Install Bioconductor packages only if missing
+# ============================================================
+
+if (!requireNamespace("BiocManager", quietly = TRUE)) {
+  install.packages("BiocManager")
+}
+
+bioc_packages <- c(
+  "DESeq2",
+  "edgeR",
+  "limma",
+  "biomaRt",
+  "AnnotationDbi",
+  "org.Hs.eg.db",
+  "clusterProfiler",
+  "enrichplot",
+  "msigdbr",
+  "pathview",
+  "KEGGREST"
 )
 
-# Create the output directory if it does not exist
-# - recursive = TRUE creates parent folders if needed  
-# - showWarnings = FALSE suppresses messages if the folder already exists
+for (pkg in bioc_packages) {
+  if (!requireNamespace(pkg, quietly = TRUE)) {
+    BiocManager::install(pkg, ask = FALSE, update = FALSE)
+  }
+}
+```
+
+---
+
+# 2. Load Packages
+
+```r
+# ============================================================
+# Load libraries
+# ============================================================
+
+library(tidyverse)
+library(readr)
+library(dplyr)
+library(ggplot2)
+library(ggrepel)
+library(tibble)
+
+library(DESeq2)
+library(edgeR)
+library(limma)
+library(biomaRt)
+library(AnnotationDbi)
+library(org.Hs.eg.db)
+
+library(clusterProfiler)
+library(enrichplot)
+library(msigdbr)
+library(enrichR)
+library(pathview)
+library(KEGGREST)
+library(pheatmap)
+library(RColorBrewer)
+```
+
+---
+
+# 3. Define File Paths
+
+```r
+# ============================================================
+# Define local paths
+# ============================================================
+
+assets_dir <- "your prefered path at your local computer"
+
+counts_path <- file.path(assets_dir, "featureCounts_counts_matrix.tsv")
+
+out_dir <- file.path(assets_dir, "bulkRNAseq_results")
+
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+
+counts_path
+out_dir
 ```
 
-**Building the DESeq2 Dataset and Running Differential Expression**
+---
+
+# 4. Import the Count Matrix
 
 ```r
-# ---- Load gene-level count matrix from featureCounts ----
-counts <- read_tsv(counts_path)           # Read the TSV counts file into R (first column = gene, others = samples)
+# ============================================================
+# Import featureCounts count matrix
+# ============================================================
 
-# ---- Extract gene IDs and build a clean counts matrix ----
-gene <- counts$gene                       # Store gene IDs from the 'gene' column
-cts  <- as.data.frame(counts[ , -1])      # Remove the first column (gene IDs), keep only counts
-rownames(cts) <- gene                     # Set gene IDs as row names of the count matrix
+counts_raw <- read_tsv(counts_path)
 
-# (Optional but recommended) Reorder columns to match the desired sample order
-cts <- cts[ , c("SRR6849240","SRR6849241","SRR6849242",
-                "SRR6849255","SRR6849256","SRR6849257")]  # 3 MS + 3 Control
+head(counts_raw)
+dim(counts_raw)
+colnames(counts_raw)
+```
 
-# ---- Build sample information (metadata) ----
+---
+
+# 5. Prepare Count Matrix
+
+The input count matrix should have genes as rows and samples as columns.
+
+The gene column may be named:
+
+```text
+gene
+Gene
+Geneid
+gene_id
+ensembl_gene_id
+```
+
+```r
+# ============================================================
+# Prepare count matrix
+# ============================================================
+
+possible_gene_cols <- c("gene", "Gene", "Geneid", "gene_id", "ensembl_gene_id")
+
+gene_col <- possible_gene_cols[possible_gene_cols %in% colnames(counts_raw)][1]
+
+if (is.na(gene_col)) {
+  stop("Could not detect gene column. Please rename the gene column to gene or Geneid.")
+}
+
+gene_ids <- counts_raw[[gene_col]]
+
+annotation_cols <- c(
+  "gene", "Gene", "Geneid", "gene_id", "ensembl_gene_id",
+  "Chr", "Start", "End", "Strand", "Length"
+)
+
+cts <- counts_raw %>%
+  dplyr::select(-dplyr::any_of(annotation_cols)) %>%
+  as.data.frame()
+
+rownames(cts) <- gene_ids
+
+cts[] <- lapply(cts, function(x) as.numeric(as.character(x)))
+
+cts[is.na(cts)] <- 0
+
+cts <- round(cts)
+
+head(cts)
+dim(cts)
+colSums(cts)
+```
+
+---
+
+# 6. Reorder Samples
+
+Edit this section based on your dataset: GSE111972 (microglia, MS vs Control).
+
+For the original MS vs Control example:
+
+```text
+SRR6849240, SRR6849241, SRR6849242 = MS
+SRR6849255, SRR6849256, SRR6849257 = Control
+```
+
+```r
+# ============================================================
+# Optional: reorder samples
+# ============================================================
+
+expected_samples <- c(
+  "SRR6849240", "SRR6849241", "SRR6849242",
+  "SRR6849255", "SRR6849256", "SRR6849257"
+)
+
+if (all(expected_samples %in% colnames(cts))) {
+  cts <- cts[, expected_samples]
+}
+
+colnames(cts)
+```
+
+---
+
+# 7. Create Sample Metadata
+
+```r
+# ============================================================
+# Create metadata
+# ============================================================
+
 coldata <- data.frame(
-  row.names = colnames(cts),              # Row names must match column names of 'cts'
-  condition = factor(c("MS","MS","MS",    # Condition for each sample in the same order as columns
-                       "Control","Control","Control"))
+  sample = colnames(cts),
+  condition = c(
+    "MS", "MS", "MS",
+    "Control", "Control", "Control"
+  )
 )
 
-# ---- Create DESeq2 dataset object ----
+coldata$condition <- factor(coldata$condition, levels = c("Control", "MS"))
+
+rownames(coldata) <- coldata$sample
+
+coldata
+```
+
+Check that count matrix and metadata match:
+
+```r
+# ============================================================
+# Check sample matching
+# ============================================================
+
+all(colnames(cts) == rownames(coldata))
+
+if (!all(colnames(cts) == rownames(coldata))) {
+  stop("Column names of count matrix do not match row names of metadata.")
+}
+```
+
+---
+
+# 8. Library Size Quality Control
+
+```r
+# ============================================================
+# Library size QC
+# ============================================================
+
+library_sizes <- data.frame(
+  sample = colnames(cts),
+  library_size = colSums(cts),
+  condition = coldata$condition
+)
+
+p_library <- ggplot(library_sizes, aes(x = sample, y = library_size, fill = condition)) +
+  geom_col() +
+  theme_minimal(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(
+    title = "Library size per sample",
+    x = "Sample",
+    y = "Total assigned counts"
+  )
+
+p_library
+
+ggsave(
+  file.path(assets_dir, "bulkRNAseq_library_sizes.png"),
+  p_library,
+  width = 7,
+  height = 5,
+  dpi = 300
+)
+```
+
+---
+
+# 9. DESeq2 Differential Expression Analysis
+
+```r
+# ============================================================
+# Build DESeq2 object
+# ============================================================
+
 dds <- DESeqDataSetFromMatrix(
-  countData = round(cts),                 # Raw counts (rounded to integers, as required by DESeq2)
-  colData   = coldata,                    # Sample metadata (conditions)
-  design    = ~ condition                 # Model: expression ~ condition (MS vs Control)
+  countData = cts,
+  colData = coldata,
+  design = ~ condition
 )
 
-# ---- Filter out very lowly-expressed genes ----
-dds <- dds[rowSums(counts(dds)) >= 10, ]  # Keep genes with at least 10 total counts across all samples
+dds
 ```
 
+---
+
+# 10. Filter Low-Count Genes
+
 ```r
-# ---- Run the full DESeq2 pipeline ----
-dds <- DESeq(dds)                         # Normalization, dispersion estimation, and model fitting
+# ============================================================
+# Filter low-count genes
+# ============================================================
+
+dds <- dds[rowSums(counts(dds)) >= 10, ]
+
+dds
 ```
 
+---
+
+# 11. Run DESeq2
 
 ```r
-# ---- QC: Check normalization & dispersion ----
+# ============================================================
+# Run DESeq2
+# ============================================================
 
-# Plot dispersion estimates
+dds <- DESeq(dds)
+
+dds
+```
+
+---
+
+# 12. Inspect DESeq2 Size Factors
+
+```r
+# ============================================================
+# Inspect DESeq2 size factors
+# ============================================================
+
+sizeFactors(dds)
+```
+
+The size factors show how much each sample is scaled during DESeq2 normalization.
+
+---
+
+# 13. Dispersion Plot
+
+```r
+# ============================================================
+# Dispersion plot
+# ============================================================
+
 plotDispEsts(dds)
+
+dev.off()
 ```
-<img src="../assets/Disp_plot.png" alt="Disp_plot" width="800">
 
-**Dispersion Plot** shows:
+<p align="center">
+  <img src="/assets/Disp_plot.png" alt="Dispersion plot" width="800">
+</p>
 
-**Black dots** → raw observed dispersion for each gene
+The **dispersion plot** shows:
 
-**Red curve** → fitted dispersion trend (what DESeq2 expects)
+- **Black dots**: raw observed dispersion for each gene
+- **Red curve**: fitted dispersion trend
+- **Blue circles**: final shrunken dispersions used in testing
 
-**Blue circles** → final shrunken dispersions used in testing. DESeq2 shrinks noisy gene-wise estimates toward the fitted trend by stabilizing the variance estimates, it prevents overly large dispersion values for low-count or unstable genes.
+Low-count genes usually have more variability.  
+High-count genes usually have more stable expression estimates.
 
-low-count genes = more variability
+DESeq2 shrinks noisy gene-wise dispersion estimates toward the fitted trend.  
+This stabilizes variance estimates and prevents unstable genes from dominating the analysis.
 
-high-count genes = more stable
+---
 
-A few black dots lie at extremely low dispersion values (near 1e−8). These typically correspond to housekeeping genes, stably expressed genes, or even technical artifacts with extremely high counts.
-
+# 14. MA Plot
 
 ```r
-# MA plot to visualize normalization effects
-plotMA(dds, ylim = c(-10, 10))
+# ============================================================
+# MA plot
+# ============================================================
+
+png(file.path(assets_dir, "MAplot.png"), width = 800, height = 600)
+
+plotMA(dds, ylim = c(-10, 10), main = "DESeq2 MA plot: MS vs Control")
+
+dev.off()
 ```
-<img src="../assets/MAplot.png" alt="MAplot" width="800">
 
-**MA plot:**
+<p align="center">
+  <img src="/assets/MAplot.png" alt="MAplot" width="800">
+</p>
 
-**M** = log2 fold change (vertical axis)
+The **MA plot** shows:
 
-**A** = average expression (mean of normalized counts, horizontal axis)
+- **M**: log2 fold change
+- **A**: average expression
+- **Grey points**: all genes
+- **Blue points**: significantly differentially expressed genes
 
-**Grey points** = all genes
+Genes with positive log2FC are upregulated in MS.  
+Genes with negative log2FC are downregulated in MS.
 
-**Blue points** = significantly differentially expressed genes (DEGs), Genes with positive log2FC (blue above) are upregulated, and genes with negative log2FC (blue below) are downregulated.
+Low-count genes often show a wider spread because they are noisier.  
+High-count genes usually have more stable fold-change estimates.
 
-**1- Variability is higher for low-count genes**
-A wide “fan-shaped” spread of log2FC values; this is because low-count genes are noisy, even small count differences produce large fold changes
+---
 
-**2-High-count genes (right side) have stable FC estimates**
-Where counts are high (>1,000): Points cluster tightly around 0, Very few extreme log2FC values. This means that highly expressed genes have more reliable fold-change estimates, variance is low because counts are high.
-
+# 15. VST Transformation and PCA Plot
 
 ```r
-# PCA plot of normalized counts
-vsd <- vst(dds)     # or use rlog(dds) for smaller datasets
-plotPCA(vsd, intgroup = "condition")
+# ============================================================
+# VST transformation and PCA
+# ============================================================
 
-# ---- Extract differential expression results ----
+vsd <- vst(dds, blind = FALSE)
+
+p_pca <- plotPCA(vsd, intgroup = "condition") +
+  theme_minimal(base_size = 12) +
+  labs(title = "PCA plot of VST-normalized expression")
+
+p_pca
+
+ggsave(
+  file.path(assets_dir, "PCAplot.png"),
+  p_pca,
+  width = 7,
+  height = 5,
+  dpi = 300
+)
+```
+
+<p align="center">
+  <img src="/assets/PCAplot.png" alt="PCAplot" width="800">
+</p>
+
+The PCA plot shows how samples group based on overall gene-expression patterns after normalization and variance-stabilizing transformation.
+
+Possible interpretations:
+
+- Controls may cluster closely if they are homogeneous
+- MS samples may show more heterogeneity
+- Strong heterogeneity can reduce statistical power
+- More biological replicates may improve statistical power
+
+---
+
+# 16. Sample Distance Heatmap
+
+```r
+# ============================================================
+# Sample distance heatmap
+# ============================================================
+
+vst_matrix <- assay(vsd)
+
+sample_dist <- dist(t(vst_matrix))
+
+sample_dist_matrix <- as.matrix(sample_dist)
+
+rownames(sample_dist_matrix) <- colnames(vst_matrix)
+colnames(sample_dist_matrix) <- colnames(vst_matrix)
+
+annotation_col <- data.frame(
+  condition = coldata$condition
+)
+
+rownames(annotation_col) <- rownames(coldata)
+
+png(file.path(assets_dir, "bulkRNAseq_sample_distance_heatmap.png"),
+    width = 800,
+    height = 700)
+
+pheatmap(
+  sample_dist_matrix,
+  annotation_col = annotation_col,
+  annotation_row = annotation_col,
+  main = "Sample distance heatmap"
+)
+
+dev.off()
+```
+
+---
+
+# 17. Extract DESeq2 Results
+
+```r
+# ============================================================
+# Extract DESeq2 results
+# ============================================================
+
 res <- results(
   dds,
-  cooksCutoff          = FALSE,           # Do not automatically filter by Cook's distance
-  independentFiltering = FALSE            # Keep all genes (no automatic filtering by mean counts)
+  contrast = c("condition", "MS", "Control"),
+  cooksCutoff = FALSE,
+  independentFiltering = FALSE
 )
-```
-<img src="../assets/PCAplot.png" alt="PCAplot" width="600">
 
-This PCA plot shows how your samples group based on overall gene-expression patterns after normalization and variance-stabilizing transformation.
+summary(res)
 
-✔ Controls are relatively homogenous
-✔ MS samples differ strongly from each other
-✔ High MS heterogeneity reduces statistical power
-✔ You may find fewer DEGs
-✔ more samples are required for a higher statistical power
-
-**Gene Annotation with Ensembl (biomaRt)**
-
-After computing differential expression, the results contain gene identifiers in Ensembl ID format (e.g., ENSG00000141510.12). These identifiers are accurate but not user-friendly, so the next step is to annotate them with human-readable gene symbols (e.g., TP53). Using the biomaRt package, we query the Ensembl database, retrieve gene symbols for all genes in the results, remove version suffixes (e.g., .12), and merge the annotations back into the results table. The output is an annotated results file that is easier to interpret and suitable for downstream visualization and reporting.
-
-```r
-# -------------------------------
-# Gene annotation
-# -------------------------------
-
-# (Optional) Annotation using biomaRt — disabled here to save time
-# mart <- useEnsembl("ensembl", dataset = "hsapiens_gene_ensembl", GRCh = 38)
-#
-# Extract Ensembl gene IDs without version numbers (e.g., ENSG000001... from ENSG000001... .12)
-# gene_ids <- gsub("\\..*", "", rownames(res))
-#
-# Retrieve gene names (HGNC symbols) from Ensembl
-# annot <- getBM(
-#   attributes = c("ensembl_gene_id", "external_gene_name"),
-#   filters    = "ensembl_gene_id",
-#   values     = gene_ids,
-#   mart       = mart
-# )
-
-# Instead of querying Ensembl, load a precomputed annotation table 
-# (recommended during workshops to save time and avoid server delays)
-annot <- read.csv('/scratch/leuven/377/vsc37707/Bioinfo_course_scratch/annot.csv')
-
-# Convert DESeq2 results to a data frame and extract pure Ensembl IDs
 res_tbl <- as.data.frame(res)
-res_tbl$ensembl_gene_id <- gsub("\\..*", "", rownames(res_tbl))
 
-# Merge DE results with annotation table (keeps all DESeq2 rows)
-res_annot <- merge(res_tbl, annot, by = "ensembl_gene_id", all.x = TRUE)
+res_tbl$gene_id <- rownames(res_tbl)
 
-# Order genes by adjusted p-value (most significant first)
-res_annot <- res_annot[order(res_annot$padj), ]
-
-# Save annotated differential expression results as a TSV file
-readr::write_tsv(res_annot, file.path(out_dir, "deseq2_results_annotated.tsv"))
-
+head(res_tbl)
 ```
 
-**Identifying Differentially Expressed Genes (DEGs) and Creating a Volcano Plot**
+---
 
-Once the differential expression results are annotated, the next step is to extract the significant differentially expressed genes (DEGs). This is done by applying thresholds on both statistical significance (adjusted p-value or FDR) and effect size (log₂ fold change). In this tutorial, genes with padj < 0.05 and -0.5 <log₂FC > 0.5 are considered DEGs. After filtering, the DEG list is saved as a TSV file for downstream functional analysis.
-
-In differential expression analysis (DEA), the p-value tells you how likely it is that the difference in gene expression you observe happened just by chance, assuming there is no real difference between your conditions (null hypothesis). A small p-value means the change is unlikely to be random and may be biologically meaningful.
-
-However, in RNA-seq experiments, we test thousands of genes at the same time. When doing so, some genes will appear significant purely by chance. This is called the multiple testing problem. To fix this, we use False Discovery Rate (FDR) correction. The FDR estimates how many of the genes you call “significant” are expected to be false positives.
-
-The adjusted p-value (padj) is the p-value after applying FDR correction (commonly using the Benjamini–Hochberg method). It gives a more reliable measure of significance when many genes are tested. In practice, you should use padj instead of the raw p-value to decide whether a gene is truly differentially expressed. A common cutoff is padj < 0.05, meaning that no more than about 5% of the genes you call significant are expected to be false discoveries.
-
-To visualize the global expression changes between conditions, we generate a volcano plot, which displays each gene based on its log₂ fold change (x-axis) and statistical significance (–log₁₀ adjusted p-value, y-axis). Genes are categorized as Up, Down, or Not Significant, and the top 10 most significant genes are labeled. This plot provides an intuitive overview of the direction, magnitude, and significance of differential expression across the whole transcriptome.
-
-<span style="color:purple; font-weight:600;">
-Question: A gene has a p-value of 0.002 but a padj of 0.10. What does this tell you about the gene’s significance, and why is there a difference between the two numbers?
-</span>
+# 18. Shrink Log2 Fold Changes
 
 ```r
-# -----------------------------------------------
-# Define thresholds for selecting significant DEGs
-# -----------------------------------------------
-lfc_thr  <- 0.5      # Minimum absolute log2 fold-change considered biologically relevant
-padj_thr <- 0.05     # Significance threshold after multiple-testing correction
+# ============================================================
+# Shrink log2 fold changes
+# ============================================================
 
-# Filter DESeq2 results for significant differentially expressed genes (DEGs)
-DEGs <- subset(
+res_shrunk <- lfcShrink(
+  dds,
+  contrast = c("condition", "MS", "Control"),
+  res = res,
+  type = "normal"
+)
+
+res_shrunk_tbl <- as.data.frame(res_shrunk)
+
+res_shrunk_tbl$gene_id <- rownames(res_shrunk_tbl)
+
+head(res_shrunk_tbl)
+```
+
+---
+
+# 19. Gene Annotation
+
+DESeq2 results often contain Ensembl IDs such as:
+
+```text
+ENSG00000141510.12
+```
+
+These IDs are accurate but not easy to interpret.
+
+We remove the version suffix and map Ensembl IDs to:
+
+- gene symbols
+- Entrez IDs
+
+```r
+# ============================================================
+# Annotate genes with org.Hs.eg.db
+# ============================================================
+
+res_shrunk_tbl$ensembl_gene_id <- gsub("\\..*", "", res_shrunk_tbl$gene_id)
+
+res_shrunk_tbl$external_gene_name <- mapIds(
+  org.Hs.eg.db,
+  keys = res_shrunk_tbl$ensembl_gene_id,
+  keytype = "ENSEMBL",
+  column = "SYMBOL",
+  multiVals = "first"
+)
+
+res_shrunk_tbl$ENTREZID <- mapIds(
+  org.Hs.eg.db,
+  keys = res_shrunk_tbl$ensembl_gene_id,
+  keytype = "ENSEMBL",
+  column = "ENTREZID",
+  multiVals = "first"
+)
+
+res_annot <- res_shrunk_tbl %>%
+  arrange(padj)
+
+head(res_annot)
+
+write_tsv(
   res_annot,
-  !is.na(padj) &                     # remove genes with missing adjusted p-values
-  padj < padj_thr &                  # statistically significant genes
-  abs(log2FoldChange) > lfc_thr      # genes with sufficient effect size
+  file.path(out_dir, "deseq2_results_annotated.tsv")
 )
+```
 
-# Save DEG table for downstream analyses
-readr::write_tsv(
+---
+
+# 20. Identify Differentially Expressed Genes
+
+A differentially expressed gene should show:
+
+1. A large enough expression change
+2. Consistent differences across biological replicates
+3. Statistical significance after multiple-testing correction
+
+In this tutorial, we use:
+
+```text
+padj < 0.05
+absolute log2FC > 0.5
+```
+
+```r
+# ============================================================
+# Define DEG thresholds
+# ============================================================
+
+lfc_thr <- 0.5
+padj_thr <- 0.05
+
+DEGs <- res_annot %>%
+  filter(
+    !is.na(padj),
+    padj < padj_thr,
+    abs(log2FoldChange) > lfc_thr
+  ) %>%
+  arrange(padj)
+
+nrow(DEGs)
+
+write_tsv(
   DEGs,
-  file.path(out_dir,
-            sprintf("DEGs_MS_vs_Control_padj%.2f_LFC%.2f.tsv", padj_thr, lfc_thr))
+  file.path(
+    out_dir,
+    sprintf("DEGs_MS_vs_Control_padj%.2f_LFC%.2f.tsv", padj_thr, lfc_thr)
+  )
 )
+```
 
-# -----------------------------------------------
-# Volcano plot data preparation
-# -----------------------------------------------
+---
+
+# 21. p-value, Adjusted p-value, and FDR
+
+In DEA, the **p-value** tells us how likely it is that an observed expression difference happened by chance, assuming no true difference exists.
+
+However, RNA-seq tests thousands of genes at the same time.  
+Some genes will appear significant by chance.  
+This is called the **multiple testing problem**.
+
+To correct this, we use **False Discovery Rate**, or **FDR**.
+
+The **adjusted p-value**, also called **padj**, is the p-value after FDR correction, commonly using the Benjamini-Hochberg method.
+
+In practice, we usually use:
+
+```text
+padj < 0.05
+```
+
+This means that among the genes called significant, about 5% are expected to be false discoveries.
+
+---
+
+## Question
+
+A gene has:
+
+```text
+p-value = 0.002
+padj = 0.10
+```
+
+What does this tell you?
+
+A good answer would be:
+
+> The gene looked significant before correction, but after correcting for thousands of tests, it is not significant at padj < 0.05. The difference occurs because the raw p-value does not account for multiple testing, while padj does.
+
+---
+
+# 22. Volcano Plot
+
+```r
+# ============================================================
+# Volcano plot
+# ============================================================
+
 df <- res_annot
 
-# Ensure a gene symbol column exists (avoid errors if missing)
-if (!"external_gene_name" %in% names(df))
+if (!"external_gene_name" %in% names(df)) {
   df$external_gene_name <- NA_character_
+}
 
-# Classify each gene as Up, Down, or Not Significant
 df$status <- "NotSig"
-df$status[!is.na(df$padj) & df$padj < padj_thr & df$log2FoldChange >  lfc_thr] <- "Up"
-df$status[!is.na(df$padj) & df$padj < padj_thr & df$log2FoldChange < -lfc_thr] <- "Down"
 
-# Transform adjusted p-values for better visualization
+df$status[
+  !is.na(df$padj) &
+    df$padj < padj_thr &
+    df$log2FoldChange > lfc_thr
+] <- "Up"
+
+df$status[
+  !is.na(df$padj) &
+    df$padj < padj_thr &
+    df$log2FoldChange < -lfc_thr
+] <- "Down"
+
 df$mlog10padj <- -log10(df$padj)
-df$mlog10padj[!is.finite(df$mlog10padj)] <- NA   # remove -Inf for padj = 0
 
-# Select the top 10 most significant DEGs for labeling
-sig   <- df[!is.na(df$padj) & df$padj < padj_thr & abs(df$log2FoldChange) > lfc_thr, ]
-top10 <- head(sig[order(sig$padj, -abs(sig$log2FoldChange)), ], 10)
+df$mlog10padj[!is.finite(df$mlog10padj)] <- NA
 
-# -----------------------------------------------
-# Volcano plot: visualize significance vs effect size
-# -----------------------------------------------
-p <- ggplot(df, aes(x = log2FoldChange, y = mlog10padj, color = status)) +
-  geom_point(size = 1.3, alpha = 0.8, na.rm = TRUE) +            # scatter points
-  geom_vline(xintercept = c(-lfc_thr, lfc_thr), linetype = "dashed") +  # LFC threshold lines
-  geom_hline(yintercept = -log10(padj_thr), linetype = "dashed") +      # p-value threshold line
-  ggrepel::geom_text_repel(                                        # label top significant genes
-    data = top10, aes(label = external_gene_name), size = 3
+sig <- df %>%
+  filter(
+    !is.na(padj),
+    padj < padj_thr,
+    abs(log2FoldChange) > lfc_thr
+  )
+
+top10 <- sig %>%
+  arrange(padj, desc(abs(log2FoldChange))) %>%
+  slice_head(n = 10)
+
+p_volcano <- ggplot(df, aes(x = log2FoldChange, y = mlog10padj, color = status)) +
+  geom_point(size = 1.3, alpha = 0.8, na.rm = TRUE) +
+  geom_vline(xintercept = c(-lfc_thr, lfc_thr), linetype = "dashed") +
+  geom_hline(yintercept = -log10(padj_thr), linetype = "dashed") +
+  ggrepel::geom_text_repel(
+    data = top10,
+    aes(label = external_gene_name),
+    size = 3,
+    max.overlaps = 20
   ) +
-  scale_color_manual(values = c(NotSig = "grey70", Up = "red", Down = "blue")) +
+  scale_color_manual(
+    values = c(
+      NotSig = "grey70",
+      Up = "red",
+      Down = "blue"
+    )
+  ) +
   labs(
     x = "log2 fold change",
     y = expression(-log[10]("adjusted p-value")),
@@ -909,150 +1239,199 @@ p <- ggplot(df, aes(x = log2FoldChange, y = mlog10padj, color = status)) +
   ) +
   theme_minimal(base_size = 12)
 
-p
+p_volcano
 
-# Save the volcano plot as a high-resolution PNG
-ggsave(file.path(out_dir, "volcano_DEGs.png"), p, width = 7, height = 5, dpi = 300)
-
+ggsave(
+  file.path(assets_dir, "DEGs_Volcano.png"),
+  p_volcano,
+  width = 7,
+  height = 5,
+  dpi = 300
+)
 ```
-<img src="../assets/DEGs_Volcano.png" alt="DEGs_Volcano" width="600">
 
-**What log2 Fold Change (log2FC) Tells Us**
+<p align="center">
+  <img src="/assets/DEGs_Volcano.png" alt="DEGs_Volcano" width="900">
+</p>
 
-log2FC measures how much expression changes on a log base 2 scale.
+---
 
-| log2FC | Meaning                | Fold change     |
-| ------ | ---------------------- | --------------- |
-| +1     | Upregulated            | 2× higher       |
-| +2     | Strongly upregulated   | 4× higher       |
-| –1     | Downregulated          | 2× lower        |
-| –2     | Strongly downregulated | 4× lower        |
-| 0      | No change              | same expression |
+# 23. What log2 Fold Change Means
 
-**Putting it all together**
+| log2FC | Meaning | Fold change |
+|---|---|---|
+| +1 | Upregulated | 2 times higher |
+| +2 | Strongly upregulated | 4 times higher |
+| -1 | Downregulated | 2 times lower |
+| -2 | Strongly downregulated | 4 times lower |
+| 0 | No change | Same expression |
 
 A **DEG** is a gene that shows:
 
-1- A large enough change in expression (log2FC threshold)
+1. A large enough change in expression
+2. Consistent differences across replicates
+3. A statistically significant adjusted p-value
 
-2- Consistent differences across replicates (low dispersion)
+| Gene | log2FC | padj | Interpretation |
+|---|---:|---:|---|
+| GeneA | +1.5 | 0.001 | Strongly upregulated in MS |
+| GeneB | -2.0 | 0.03 | Downregulated in MS |
+| GeneC | 0.2 | 0.8 | No meaningful change |
 
-3- A statistically significant difference (low padj)
+---
 
-| Gene  | log2FC | padj  | Interpretation             |
-| ----- | ------ | ----- | -------------------------- |
-| GeneA | +1.5   | 0.001 | Strongly upregulated in MS |
-| GeneB | –2.0   | 0.03  | Downregulated in MS        |
-| GeneC | 0.2    | 0.8   | No meaningful change       |
-
-
-
-**Gene Set Enrichment Analysis (GSEA), Hallmark Pathways**
-
-After identifying differentially expressed genes, we want to understand which biological pathways are systematically up- or down-regulated. Gene Set Enrichment Analysis (GSEA) evaluates genome-wide ranked statistics (e.g., Wald statistics or log₂ fold changes) to determine whether predefined gene sets show significant enrichment at the top or bottom of the ranked list. Unlike over-representation analysis, GSEA does not require an arbitrary DEG cutoff and instead uses all genes, making it more sensitive and biologically interpretable.
-In this step, we first convert gene symbols to Entrez IDs, which are required by many pathway databases. Then we build a ranked gene list, load the MSigDB Hallmark gene sets, and run GSEA. The results are saved to disk along with visualizations: a plot of the top enriched pathways and an enrichment map showing relationships among enriched terms.
+# 24. Heatmap of Most Variable Genes
 
 ```r
-# -----------------------------------------------
-# GSEA using Hallmark gene sets (MSigDB)
-# -----------------------------------------------
+# ============================================================
+# Heatmap of top 50 most variable genes
+# ============================================================
 
-# Extract gene symbols from annotated DESeq2 results
-symbols <- res_annot$external_gene_name
+gene_variances <- apply(vst_matrix, 1, var)
 
-# Map gene symbols to Entrez IDs (required for many enrichment tools)
-entrez <- mapIds(
-  org.Hs.eg.db,
-  keys     = symbols,
-  keytype  = "SYMBOL",
-  column   = "ENTREZID",
-  multiVals = "first"   # if multiple Entrez IDs, keep the first match
+top_variable_genes <- names(sort(gene_variances, decreasing = TRUE))[1:50]
+
+top_variable_matrix <- vst_matrix[top_variable_genes, ]
+
+top_variable_matrix_scaled <- t(scale(t(top_variable_matrix)))
+
+png(file.path(assets_dir, "bulkRNAseq_top50_variable_genes_heatmap.png"),
+    width = 900,
+    height = 1000)
+
+pheatmap(
+  top_variable_matrix_scaled,
+  annotation_col = annotation_col,
+  show_rownames = FALSE,
+  main = "Top 50 most variable genes"
 )
 
-# Store Entrez IDs in the results table
-res_annot$ENTREZID <- entrez
-
-# Choose ranking statistic:
-# - Prefer the Wald statistic (`stat`) if available
-# - Otherwise fall back to log2 fold change
-score <- if (!all(is.na(res_annot$stat))) res_annot$stat else res_annot$log2FoldChange
-
-# Build a ranking table: one score per Entrez ID
-rank_df <- tibble::tibble(
-    ENTREZID = res_annot$ENTREZID,
-    score    = score
-  ) |>
-  dplyr::filter(
-    !is.na(ENTREZID),        # keep only genes with valid Entrez IDs
-    is.finite(score)         # remove NA / Inf scores
-  ) |>
-  dplyr::group_by(ENTREZID) |>
-  dplyr::summarise(
-    # if multiple rows per Entrez ID, keep the one with the largest absolute score
-    score = score[which.max(abs(score))],
-    .groups = "drop"
-  )
-
-# Create a named numeric vector of ranked genes (required format for GSEA)
-ranks <- sort(
-  setNames(rank_df$score, rank_df$ENTREZID),
-  decreasing = TRUE
-)
-
-# Load Hallmark gene sets from MSigDB (H collection)
-m_h <- msigdbr(
-    species  = "Homo sapiens",
-    category = "H"
-  ) |>
-  dplyr::select(gs_name, entrez_gene)   # pathway name + Entrez gene ID
-
-# Run GSEA using the Hallmark pathways
-set.seed(42)  # set seed for reproducibility
-gseaH <- GSEA(
-  ranks,
-  TERM2GENE   = m_h,      # mapping from gene set to Entrez IDs
-  pAdjustMethod = "BH",   # Benjamini-Hochberg multiple-testing correction
-  minGSSize   = 10,       # minimum size of a gene set
-  maxGSSize   = 500,      # maximum size of a gene set
-  verbose     = FALSE
-)
-
-# Save full GSEA Hallmark results to a TSV file
-readr::write_tsv(
-  as.data.frame(gseaH@result),
-  file.path(out_dir, "GSEA_Hallmark_results.tsv")
-)
-
-# -----------------------------------------------
-# Plot top Hallmark pathways from GSEA
-# -----------------------------------------------
-png(file.path(out_dir, "GSEA_Hallmark_top4.png"), width = 900, height = 700)
-print(
-  enrichplot::gseaplot2(
-    gseaH,
-    geneSetID = 1:4,              # plot the top 4 enriched Hallmark pathways
-    title     = "Top Hallmark pathways"
-  )
-)
-dev.off()  # close the graphics device and write the PNG file
-
+dev.off()
 ```
-<img src="../assets/GSEA.png" alt="GSEA" width="700">
-  
+---
 
-** Do not forget to cancel your interactive job after completing the tutorial at the end of WZ1 session.**
+# 25. Heatmap of Top DEGs
 
+```r
+# ============================================================
+# Heatmap of top 50 DEGs
+# ============================================================
 
-## 📝 Quick Feedback
+top_deg_ids <- DEGs %>%
+  filter(gene_id %in% rownames(vst_matrix)) %>%
+  arrange(padj) %>%
+  slice_head(n = 50) %>%
+  pull(gene_id)
 
-How helpful was this tutorial?
-Have feedback?  
-👉 **[Click here](https://forms.gle/SmYewj3hQVYYX6tk9)**
+top_deg_matrix <- vst_matrix[top_deg_ids, ]
 
+top_deg_matrix_scaled <- t(scale(t(top_deg_matrix)))
 
+deg_labels <- DEGs %>%
+  filter(gene_id %in% top_deg_ids) %>%
+  select(gene_id, external_gene_name)
 
+rownames(top_deg_matrix_scaled) <- ifelse(
+  is.na(deg_labels$external_gene_name) | deg_labels$external_gene_name == "",
+  deg_labels$gene_id,
+  deg_labels$external_gene_name
+)
 
+png(file.path(assets_dir, "bulkRNAseq_top50_DEGs_heatmap.png"),
+    width = 900,
+    height = 1000)
 
+pheatmap(
+  top_deg_matrix_scaled,
+  annotation_col = annotation_col,
+  show_rownames = TRUE,
+  fontsize_row = 7,
+  main = "Top 50 DEGs"
+)
 
+dev.off()
+```
+---
 
-  
+# 26. Prepare Gene Lists for Enrichment Analysis
+
+```r
+# ============================================================
+# Prepare gene lists
+# ============================================================
+
+deg_entrez <- DEGs %>%
+  filter(!is.na(ENTREZID)) %>%
+  pull(ENTREZID) %>%
+  unique()
+
+deg_symbols <- DEGs %>%
+  filter(!is.na(external_gene_name), external_gene_name != "") %>%
+  pull(external_gene_name) %>%
+  unique()
+
+background_entrez <- res_annot %>%
+  filter(!is.na(ENTREZID)) %>%
+  pull(ENTREZID) %>%
+  unique()
+
+length(deg_entrez)
+length(deg_symbols)
+length(background_entrez)
+```
+
+---
+
+# 27. GO Enrichment with clusterProfiler
+
+```r
+# ============================================================
+# GO Biological Process enrichment
+# ============================================================
+
+ego_bp <- enrichGO(
+  gene = deg_entrez,
+  universe = background_entrez,
+  OrgDb = org.Hs.eg.db,
+  keyType = "ENTREZID",
+  ont = "BP",
+  pAdjustMethod = "BH",
+  pvalueCutoff = 0.05,
+  qvalueCutoff = 0.2,
+  readable = TRUE
+)
+
+ego_bp_df <- as.data.frame(ego_bp)
+
+write_tsv(
+  ego_bp_df,
+  file.path(out_dir, "clusterProfiler_GO_BP_enrichment.tsv")
+)
+
+head(ego_bp_df)
+```
+
+```r
+# ============================================================
+# GO dotplot
+# ============================================================
+
+p_go_dot <- dotplot(ego_bp, showCategory = 15) +
+  ggtitle("GO Biological Process enrichment")
+
+p_go_dot
+
+ggsave(
+  file.path(assets_dir, "bulkRNAseq_clusterProfiler_GO_BP_dotplot.png"),
+  p_go_dot,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
+```
+
+<p align="center">
+  <img src="../assets/bulkRNAseq_clusterProfiler_GO_BP_dotplot.png" alt="GO enrichment dotplot" width="750">
+</p>
+
+---
