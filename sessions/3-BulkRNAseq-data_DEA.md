@@ -1,27 +1,4 @@
----
-**Bulk RNA-seq Data and Differential Expression Analysis (DEA) on VSC Clusters**
----
-
-by: Samaneh E. Tousi
-
-## Table of Contents
-- [Introduction to Bulk RNA-seq](#introduction-to-bulk-rna-seq)
-- [Typical bioinformatics workflow of differential gene expression analysis](#typical-bioinformatics-workflow-of-differential-gene-expression-analysis)
-- [Prerequisites](#prerequisites)
-- [Step 1 – Access to VSC & Interactive Sessions](#step-1-access-to-vsc-interactive-sessions)
-- [Step 2 – Connect, workspace, data](#step-2-connect-workspace-data)
-- [Step 3 – QC & trimming (fastp)](#step-3-qc-trimming-fastp)
-- [Step 4 – Mapping vs Aligning RNA-seq Reads](#step-4-mapping-vs-aligning-rna-seq-reads)
-- [Step 5 – Strandness check](#step-5-strandness-check)
-- [Step 6 – Quantifying Gene Expression by featureCounts](#step-6-quantifying-gene-expression-by-featurecounts)
-- [Step 7 – MultiQC summary report](#step-7-multiqc-summary-report)
-- [Step 8 – Differential expression analysis (DEA) and Enrichment analysis (GSEA)](#step-8-differential-expression-analysis-dea-and-enrichment-analysis-gsea)
-
----
-<span style="color:purple; font-weight:600;">
-Note: All questions are shown in purple for practice and self-assessment.
-</span>
----
+# Bulk RNA-seq Data and Differential Expression Analysis (DEA)
 
 ## Introduction to Bulk RNA-seq {#introduction-to-bulk-rna-seq}
 
@@ -118,89 +95,6 @@ Most bulk RNA-seq data today is generated on Illumina platforms, which produce s
 
 <a href="assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Page 17, for more explanation**</a>
   
-## Prerequisites {#prerequisites}
-
-- **Access to the VSC infrastructure**  
-  (The Vlaams Supercomputer Centrum (VSC) is Flanders’ high-performance computing (HPC) platform that provides large-scale computing and storage resources for research.)
-  
-- **VSC account** with sufficient **computing credits (core hours)** to run jobs  
-  (Credits measure how much computing time you are allowed to use. One core hour equals one CPU core running for one hour.)
-
-- **Access to OnDemand and Interactive Apps** on the VSC portal
-
-- **Basic familiarity with the Linux shell and R**
-
-- **Storage space** under `$VSC_DATA`
-
-**Why run RNA-seq analysis on an HPC?**
-
-High-performance computing (HPC) is important for bulk RNA-seq analysis because it can handle large datasets and run demanding steps like alignment and quantification much faster than a regular computer. Many tools require high memory and multiple CPU cores, especially when processing many samples in parallel. HPC provides the necessary speed, storage, and scalability to complete analyses efficiently and reliably.
-
----
-### What is an HPC Node?
-
-An **HPC node** (High-Performance Computing node) is a single powerful computer within the larger **VSC cluster**.  
-Each node has:
-- Multiple **CPU cores** (e.g., 64,72, 96, or more)
-- Large **memory (RAM)**
-- Access to **high-speed storage** and **shared file systems**
-
-When you start an **interactive session** on VSC, you’re temporarily reserving a portion of one or more nodes (e.g., 1 node with 18 cores and 3.4 GB RAM per core).  
-Think of it like booking a workstation on the supercomputer for a limited time to run your analysis.
-<img src="assets/HPC_nodes.png" alt="VSC HPC" width="600">
-
-For more information about the VSC system and its usage, please see:
-- [VSC Training Resources](https://www.vscentrum.be/vsctraining)
-- [HPC Introduction (GitHub)](https://github.com/hpcleuven/HPC-intro/blob/master/HPCintro.pdf)
-
----
-
-## Step 1 - Access to VSC & Interactive Sessions {#step-1-access-to-vsc-interactive-sessions}
-
-**If you are enrolled in the Bioinformatics course, you only need to request a VSC account. After your account is approved, go to your VSC account, search for the lp_h_edu_bioinformatics2025 group, and request to join it. You do not need to request computing credits to run the analyses; they are already provided.**
-
-
-[Apply for your VSC account](https://docs.vscentrum.be/accounts/vsc_account.html#applying-for-your-vsc-account), Select **Hasselt University** when prompted.
-
-Login to OnDemand, and click on **Partner organization** and select **Hasselt University**: [VSC OnDemand Portal](https://ondemand.hpc.kuleuven.be/)
-
-<img src="assets/OnDemand.png" alt="VSC OnDemand login" width="600">
-
-Start **Interactive Shell** with:
-
-- **Cluster:** `Wice`
-- **Partition:** `bigmem`
-- **Account:** `lp_h_edu_bioinformatics2025`
-- **Walltime:** 1 hour
-- **Number of nodes:** 1
-- **Number of processes per node:** 8
-- **Number of cores per each task:** 1
-- **Memory per core:** 7500 MB
-- **Reservation:** ``
-
-
-## Step 2 - Connect, workspace, data {#step-2-connect-workspace-data}
-
-Connect to the running shell job (bottom Connect button). 
-Once connected, use these commands to prepare your course workspace:
-
-```
-cd $VSC_DATA
-mkdir -p Bioinfo_course && cd Bioinfo_course && pwd
-
-```
-Explanation:
-
-**cd $VSC_DATA** → moves you into your personal storage directory on the cluster
-
-**mkdir -p Bioinfo_course** → creates a folder for all course-related work
-
-**cd Bioinfo_course** → enters that folder
-
-**pwd** → confirms your current directory
-
-After this step, you’re ready to start downloading the example RNA-seq datasets in the next section.
-
 
 ### Dataset: GSE111972 (microglia, MS vs Control).
 [Transcriptional profiling of human microglia in brain white matter of multiple sclerosis versus control samples](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE111972)
