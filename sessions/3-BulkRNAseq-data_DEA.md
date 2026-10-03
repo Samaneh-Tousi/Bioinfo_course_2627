@@ -6,19 +6,20 @@ Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measur
 
 ---
 
-# what are the steps?**
+# what are the steps?
 
 1- RNA Extraction: Total RNA (or mRNA) is purified from tissue or cells.
 
 2- Library Preparation: RNA molecules are fragmented, converted into cDNA, and barcoded using a specific library prep kit.
 
+<img src="../assets/Bulk_seq1.png" alt="Bulk_seq1" width="800">
+
+<a href="../assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Pages 4-9, for more explanation**</a>
+
 3- Sequencing: Prepared libraries are sequenced on a high-throughput platform (e.g., Illumina).
 
 4- Bioinformatics Analysis: Reads are quality-checked, trimmed, aligned to a reference genome, counted per gene, and statistically evaluated for differential expression.
 
-<img src="../assets/Bulk_seq1.png" alt="Bulk_seq1" width="800">
-
-<a href="../assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Pages 4-9, for more explanation**</a>
 ---
 
 **Modalities of Bulk RNA-seq**
