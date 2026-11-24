@@ -1,5 +1,10 @@
 # Bulk RNA-seq Data and Differential Expression Analysis (DEA)
 
+## What will you learn in this tutorial?
+
+In this tutorial, you will follow the main workflow of Bulk RNA-seq data analysis, from sequencing data to the identification of differentially expressed genes. You will become familiar with the main files and steps involved in the workflow, including FASTQ files and sequencing quality, read alignment/mapping, BAM files, genome annotation using GTF files, generation of gene-level count data, and preparation of a count matrix for downstream analysis. You will then learn why RNA-seq count data need to be normalized and how differential expression analysis (DEA) is performed and interpreted in R. By the end of the tutorial, you should be able to connect each analysis step with its input and output and interpret key DEA results such as log2 fold change, statistical significance, and sample relationships.
+
+
 ## Introduction to Bulk RNA-seq
 
 Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measure gene expression by capturing and sequencing the entire RNA content of a biological sample. Unlike single-cell RNA-seq, which analyzes individual cells, bulk RNA-seq measures the average transcriptomic profile of all cells combined. This makes it powerful for studying tissue-level changes, disease states, treatment effects, and biological pathways.
@@ -1435,3 +1440,23 @@ ggsave(
 </p>
 
 ---
+
+### Self-check before WZ1
+
+Before attending the practical session, check whether you can answer the following questions:
+
+- [ ] Can I explain what information is stored in a **FASTQ file** and what a Phred quality score represents?
+- [ ] Can I explain what **alignment/mapping** means and why sequencing reads are mapped to a reference genome?
+- [ ] Do I know what a **BAM file** contains?
+- [ ] Can I explain what a **GTF annotation file** contains and how it differs from a reference genome FASTA file?
+- [ ] Do I understand how aligned reads are converted into **gene-level raw counts** and a count matrix?
+- [ ] Can I explain why raw RNA-seq counts should be **normalized** before samples are compared?
+- [ ] Can I interpret the direction and magnitude of a **log2 fold change (log2FC)**?
+- [ ] Do I understand the difference between a **p-value and an adjusted p-value**?
+- [ ] Can I use both the log2FC and adjusted p-value to decide whether a gene is differentially expressed?
+- [ ] Can I interpret the general pattern of a **PCA plot** and recognize a sample that may behave as an outlier?
+- [ ] Can I follow the provided R workflow and explain what the main analysis steps are doing?
+
+> If you cannot confidently answer some of these questions, return to the corresponding section of the tutorial before WZ1.
+
+
