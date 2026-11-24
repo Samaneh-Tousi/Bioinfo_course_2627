@@ -185,18 +185,6 @@ Although featureCounts is one of the fastest and most widely used tools for coun
 
 # Bulk RNA-seq Differential Expression and Pathway Enrichment Analysis in R/RStudio
 
-## Download the input count matrix
-
-Before starting the analysis, download the featureCounts gene-level count matrix.
-
-Open the [`assets`](../assets) folder in this repository and click the file, then click on download icon at the right side.
-
-```text
-featureCounts_counts_matrix.tsv
-```
-
----
-
 # Differential Expression Analysis and Enrichment Analysis
 
 Once we have a clean gene-level count matrix, the next step is **differential expression analysis**, also called **DEA**.
@@ -507,6 +495,8 @@ Significant difference?
 
 # 1. Install Required Packages
 
+Open RStudio and create a new R script for the steps below. At each step, copy the provided R code into your script and run it section by section. After running each part, observe what changes in the RStudio environment, including any new objects that appear in the Environment pane, messages or results shown in the Console, and plots generated in the Plots pane. Try to understand what each block of code is doing and how its output contributes to the next step of the analysis.
+
 You only need to install packages **once**.
 
 After installation, you only need to load them using `library()`.
@@ -602,6 +592,20 @@ library(RColorBrewer)
 ---
 
 # 3. Define File Paths
+
+## Download the input count matrix
+
+Before starting the analysis, download the **featureCounts gene-level count matrix** using the link below:
+
+[Download `featureCounts_counts_matrix.tsv`](https://github.com/Samaneh-Tousi/Bioinfo_course_2627/blob/main/assets/featureCounts_counts_matrix.tsv)
+
+On the GitHub page, click the **Download raw file** icon at the top right to save the file to your computer. Save it in a location that you can easily find when you import it into RStudio.
+
+The file you need is:
+
+
+**featureCounts_counts_matrix.tsv**
+
 
 ```r
 # ============================================================
