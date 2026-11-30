@@ -452,6 +452,13 @@ normalized_counts <- counts(dds, normalized = TRUE)
 | **TMM** | edgeR, limma-voom | Corrects library size and composition bias using trimmed log-ratios | Differential expression workflows with edgeR or limma-voom |
 | **Median-of-ratios size factors** | DESeq2 | Uses median gene-level ratios to estimate sample-specific size factors | Differential expression workflows with DESeq2 |
 
+
+**Does normalization make all samples contain the same number of reads?**
+
+No. Normalization does not change the original sequencing data or force all samples to have exactly the same number of reads. Instead, it adjusts for differences in sequencing depth and, depending on the method, RNA composition, allowing gene expression to be compared more fairly across samples.
+
+CPM expresses counts on a common per-million scale, whereas DESeq2 and TMM estimate sample-specific normalization factors. With these methods, the normalized count totals do not necessarily have to be identical.
+
 ---
 
 ## Important Note
@@ -959,6 +966,58 @@ Possible interpretations:
 - Strong heterogeneity can reduce statistical power
 - More biological replicates may improve statistical power
 
+### How to interpret an unexpected sample in a PCA plot
+
+Ideally, biological replicates from the same experimental condition should show relatively similar gene expression profiles. However, biological samples are not identical, and some variability is expected.
+
+If one sample does not cluster with the other samples from the same condition, several explanations are possible.
+
+**Biological explanations:**
+
+- Natural biological variability between individuals.
+
+- Differences in the biological response to a treatment.
+
+- Differences in tissue or cell-type composition.
+
+- Technical explanations:
+
+- Differences in RNA or sequencing quality.
+
+- Differences in library preparation or sequencing batches.
+
+- Low sequencing depth or poor alignment quality.
+
+- Incorrect sample labeling or sample metadata.
+
+Before deciding whether to exclude a sample, investigate the possible reason for its unexpected behavior.
+
+For example:
+
+- Check the sample identifiers and experimental metadata.
+
+- Compare library sizes between samples.
+
+- Review FASTQ quality-control results and alignment statistics, if available.
+
+- Examine the sample-distance heatmap to determine whether the sample is also different according to another visualization.
+
+- Check whether technical variables, such as sequencing batch, could explain the observed clustering.
+
+- An unusual position in a PCA plot does not automatically mean that the sample is of poor quality. A sample may represent genuine biological variation.
+
+- Therefore, a sample should not be excluded solely because it does not cluster with the other samples in its experimental condition. Sample exclusion should be supported by documented evidence.
+
+Self-check question
+
+[]Imagine that two samples from a treatment group cluster closely together, but the third treatment sample is located close to the control group.
+
+[]What could explain this observation?
+
+[]What information or additional analysis would help you investigate this sample?
+
+[]Would you immediately remove this sample from the differential expression analysis? Why or why not?
+
 ---
 
 # 16. Sample Distance Heatmap
@@ -1113,6 +1172,17 @@ padj < 0.05
 absolute log2FC > 0.5
 ```
 
+**Choosing thresholds for differentially expressed genes:**
+
+The thresholds used to select differentially expressed genes depend on the biological question and the purpose of the analysis.
+
+For example, we may use an adjusted p-value < 0.05 together with an absolute log2 fold change > 0.5 in one analysis, or a more stringent absolute log2 fold change ≥ 1 in another analysis.
+
+An absolute log2 fold change of 1 corresponds to a twofold increase or a twofold decrease in expression.
+
+Always apply the thresholds specified for the particular analysis or exercise. A gene may have a statistically significant adjusted p-value but still not meet the selected fold-change threshold.
+
+
 ```r
 # ============================================================
 # Define DEG thresholds
@@ -1144,15 +1214,17 @@ write_tsv(
 
 # 21. p-value, Adjusted p-value, and FDR
 
-In DEA, the **p-value** tells us how likely it is that an observed expression difference happened by chance, assuming no true difference exists.
+In differential expression analysis (DEA), a **p-value** represents the probability of observing a test statistic at least as extreme as the one obtained, assuming that the null hypothesis of no differential expression is true.
 
-However, RNA-seq tests thousands of genes at the same time.  
-Some genes will appear significant by chance.  
-This is called the **multiple testing problem**.
+However, RNA-seq analysis involves statistical testing of thousands of genes simultaneously. Therefore, some genes may appear statistically significant simply by chance.
 
-To correct this, we use **False Discovery Rate**, or **FDR**.
+To address this multiple-testing problem, we commonly apply the **Benjamini-Hochberg** procedure to control the **False Discovery Rate (FDR)**.
 
 The **adjusted p-value**, also called **padj**, is the p-value after FDR correction, commonly using the Benjamini-Hochberg method.
+
+An adjusted p-value threshold of 0.05 aims to control the expected proportion of false discoveries among the genes declared statistically significant at 5%, under the assumptions of the procedure.
+
+Statistical significance should also be considered together with the magnitude of the expression change.
 
 In practice, we usually use:
 
@@ -1286,6 +1358,35 @@ A **DEG** is a gene that shows:
 | GeneA | +1.5 | 0.001 | Strongly upregulated in MS |
 | GeneB | -2.0 | 0.03 | Downregulated in MS |
 | GeneC | 0.2 | 0.8 | No meaningful change |
+
+### How to convert log2 fold change into fold change
+
+The log2 fold change represents the expression ratio between two conditions on a logarithmic scale.
+
+To convert a log2 fold change into the actual expression ratio, use:
+
+**Fold change = 2^(log2FC)**
+
+| log2FC | Fold change | Interpretation |
+|---|---:|---|
+| +2.0 | 4.00 | Expression is four times as high |
+| +1.5 | 2.83 | Expression is approximately 2.83 times as high |
+| +0.5 | 1.41 | Expression is approximately 41% higher |
+| 0 | 1.00 | No change in expression |
+| -0.5 | 0.71 | Expression is approximately 29% lower |
+| -1.5 | 0.35 | Expression is approximately 65% lower |
+| -2.0 | 0.25 | Expression is 25% of the reference level |
+
+The conversion can also be performed in R:
+
+`2^1.5`
+
+`2^(-1.5)`
+
+A negative log2 fold change does not mean that gene expression is negative. It means that expression is lower in the condition being compared with the reference condition.
+
+**Self-check:** A gene has a log2FC of +1.8 and another gene has a log2FC of -1.3. Calculate their fold changes and explain what they mean biologically.
+
 
 ---
 
@@ -1449,18 +1550,26 @@ ggsave(
 
 Before attending the practical session, check whether you can answer the following questions:
 
-- [ ] Can I explain what information is stored in a **FASTQ file** and what a Phred quality score represents?
-- [ ] Can I explain what **alignment/mapping** means and why sequencing reads are mapped to a reference genome?
-- [ ] Do I know what a **BAM file** contains?
-- [ ] Can I explain what a **GTF annotation file** contains and how it differs from a reference genome FASTA file?
-- [ ] Do I understand how aligned reads are converted into **gene-level raw counts** and a count matrix?
-- [ ] Can I explain why raw RNA-seq counts should be **normalized** before samples are compared?
-- [ ] Can I interpret the direction and magnitude of a **log2 fold change (log2FC)**?
-- [ ] Do I understand the difference between a **p-value and an adjusted p-value**?
-- [ ] Can I use both the log2FC and adjusted p-value to decide whether a gene is differentially expressed?
-- [ ] Can I interpret the general pattern of a **PCA plot** and recognize a sample that may behave as an outlier?
+- [ ] Can I explain what information is stored in each of the four lines of a FASTQ record?
+- [ ] Can I explain what a Phred quality score represents?
+- [ ] Can I calculate a Phred quality score from an ASCII character and convert it into an error probability?
+- [ ] Can I explain what alignment/mapping means and why sequencing reads are mapped to a reference genome?
+- [ ] Can I name a suitable RNA-seq alignment tool?
+- [ ] Do I know what a BAM file contains?
+- [ ] Can I explain what a GTF annotation file contains and how it differs from a reference genome FASTA file?
+- [ ] Do I understand how aligned reads are converted into gene-level raw counts and a count matrix?
+- [ ] Can I explain what the rows and columns of a gene-level count matrix represent?
+- [ ] Can I explain why raw RNA-seq counts should be normalized before samples are compared?
+- [ ] Can I explain how differences in sequencing depth may lead to misleading comparisons of raw gene counts?
+- [ ] Do I understand why DESeq2 requires raw counts rather than manually normalized counts as input?
+- [ ] Can I interpret the direction and magnitude of a log2 fold change (log2FC)?
+- [ ] Can I convert a log2 fold change into an actual fold change and explain its biological meaning?
+- [ ] Do I understand the difference between a p-value and an adjusted p-value?
+- [ ] Can I use both the log2FC and adjusted p-value to decide whether a gene meets the specified criteria for differential expression?
+- [ ] Can I interpret the general pattern of a PCA plot and recognize a sample that may behave as an outlier?
+- [ ] Can I explain possible biological and technical reasons for unexpected sample clustering?
+- [ ] Do I know which checks I should perform before deciding whether to exclude a sample?
 - [ ] Can I follow the provided R workflow and explain what the main analysis steps are doing?
 
 > If you cannot confidently answer some of these questions, return to the corresponding section of the tutorial before WZ1.
-
 
