@@ -7,15 +7,15 @@ In this tutorial, you will follow the main workflow of Bulk RNA-seq data analysi
 
 ## Introduction to Bulk RNA-seq
 
-Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measure gene expression by capturing and sequencing the entire RNA content of a biological sample. Unlike single-cell RNA-seq, which analyzes individual cells, bulk RNA-seq measures the average transcriptomic profile of all cells combined. This makes it powerful for studying tissue-level changes, disease states, treatment effects, and biological pathways.
+Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measure gene expression by sequencing RNA molecules selected by the library-preparation method (for example, poly(A)-selected mRNA or rRNA-depleted total RNA) from a biological sample. Unlike single-cell RNA-seq, which analyzes individual cells, bulk RNA-seq measures the average transcriptomic profile of all cells combined. This makes it powerful for studying tissue-level changes, disease states, treatment effects, and biological pathways.
 
 ---
 
-# what are the steps?
+# What are the steps?
 
 **1- RNA Extraction**: Total RNA (or mRNA) is purified from tissue or cells.
 
-**2- Library Preparation**: RNA molecules are fragmented, converted into cDNA, and barcoded using a specific library prep kit.
+**2- Library Preparation**: Depending on the library preparation kit, RNA or cDNA is fragmented, RNA is converted into cDNA, and sequencing adapters and sample barcodes are added.
 
 <img src="../assets/Bulk_seq1.png" alt="Bulk_seq1" width="800">
 
@@ -27,9 +27,9 @@ Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measur
 
 <a href="../assets/Intro2RNAseq.pdf" target="_blank">**Read the reference, Page 8, for more explanation**</a>
 
-**4- Bioinformatics Analysis**: Reads are quality-checked, trimmed, aligned to a reference genome, counted per gene, and statistically evaluated for differential expression.
+**4- Bioinformatics Analysis**: Reads are quality-checked, trimmed if necessary, aligned to a reference genome, counted per gene, and statistically evaluated for differential expression.
 
-**A Typical bioinformatics workflow of differential gene expression analysis** 
+**A typical bioinformatics workflow of differential gene expression analysis** 
 
 <img src="../assets/workflow.png" alt="workflow" width="800">
 
@@ -39,7 +39,7 @@ Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measur
 
 # Understanding FASTQ Files as First Inputs
 
-**FASTQ** files are text files commonly used to store raw sequencing data produced by next-generation sequencing technologies. Each sequencing read is recorded together with its nucleotide sequence (A, T, C, and G) and a corresponding quality score for each base, indicating how confident the sequencer is in that base call. FASTQ files are usually the starting point for many bioinformatics workflows, such as RNA-seq, whole-genome sequencing, and metagenomics.
+**FASTQ** files are text files commonly used to store raw sequencing data produced by next-generation sequencing technologies. Each sequencing read is recorded together with its nucleotide sequence (A, T, C, G, and N for an undetermined base) and a corresponding quality score for each base, indicating how confident the sequencer is in that base call. FASTQ files are usually the starting point for many bioinformatics workflows, such as RNA-seq, whole-genome sequencing, and metagenomics.
 
 A typical FASTQ file starts with lines like these:
 
@@ -60,21 +60,30 @@ Each read is made up of four lines:
 | 4    | **Quality scores**, one symbol per base           | `AAAAA#EEE/EEEEEEEEEE...`   |
 
 
-So, this record describes one sequenced fragment with:
-76 nucleotides
-76 corresponding quality characters
+So, this record describes one sequencing read with:
+
+- 76 nucleotides
+- 76 corresponding quality characters
+
+The first quality character describes the first base, the second character describes the second base, and so on. The sequence and quality lines must have the same length.
 
 **Quality score line**
 
 The 4th line (AAAAA#EEE/EEEE...) encodes the Phred quality score (Q) for each base, using [ASCII symbols](https://www.ascii-code.com/).
 
-Each character corresponds to a numeric quality value:
+Each character corresponds to a numeric quality value. For Phred+33 encoding:
 
-**Q=ASCII code−33**
+**Q = ASCII decimal value − 33**
 
-On the other word, Phred quality score (Q) quantifies the probability that a base was called incorrectly:
+In other words, the Phred quality score (Q) expresses the estimated probability that a base was called incorrectly:
 
-**Q=−10×log10​(Perror​)**
+**Q = −10 × log10(P(error))**
+
+To calculate the error probability from a Phred score, use the inverse formula:
+
+**P(error) = 10^(-Q/10)**
+
+To express this probability as a percentage, multiply it by 100. The estimated base-call accuracy (%) is `100 × (1 − P(error))`.
 
 | Q score | Base call accuracy | Error probability | ASCII character (Illumina 1.8+) |
 | ------- | ------------------ | ----------------- | ------------------------------- |
@@ -86,7 +95,7 @@ On the other word, Phred quality score (Q) quantifies the probability that a bas
 
 So, the higher the score → the more reliable that base call.
 
-Illumina machines use Phred+33 encoding, meaning the ASCII code of the character minus 33 gives you the numeric quality score.
+Modern Illumina FASTQ files typically use Phred+33 encoding, meaning the ASCII decimal value of the character minus 33 gives you the numeric quality score. Older FASTQ files may use different encodings; in this tutorial, assume Phred+33.
 
 **Let’s decode a few examples**
 
@@ -95,7 +104,7 @@ Illumina machines use Phred+33 encoding, meaning the ASCII code of the character
 | **C**     | 67         | 34      | 99.96% correct (1 error in ~2500 bases)    |
 | **F**     | 70         | 37      | 99.98% correct (1 error in ~5000 bases)    |
 | **H**     | 72         | 39      | 99.99% correct (1 error in ~8000 bases)    |
-| **J**     | 74         | 41      | 99.99%+ correct (1 error in ~12,500 bases) |
+| **J**     | 74         | 41      | 99.992% correct (1 error in ~12,600 bases) |
 | **E**     | 69         | 36      | 99.97% correct                             |
 | **D**     | 68         | 35      | 99.97% correct                             |
 
@@ -108,6 +117,19 @@ Illumina machines use Phred+33 encoding, meaning the ASCII code of the character
 | `/`       | 47    | 14      | 96%      |
 | `<`       | 60    | 27      | 99.8%    |
 
+**Worked example — from a quality character to error probability**
+
+For the character `/`, the ASCII decimal value is 47.
+
+```text
+Q = 47 − 33 = 14
+P(error) = 10^(-14/10) ≈ 0.0398
+Error probability ≈ 3.98%
+Base-call accuracy ≈ 96.02%
+```
+
+In R, you can calculate the probability using `10^(-14/10)`. When comparing bases within a read, the lowest Phred score corresponds to the highest estimated error probability.
+
 **Quick rule of thumb**
 
 | Q Score | Meaning    | Interpretation          |
@@ -115,7 +137,9 @@ Illumina machines use Phred+33 encoding, meaning the ASCII code of the character
 | Q ≥ 30  | Excellent  | Keep                    |
 | 20–29   | Acceptable | Keep, but monitor       |
 | 10–19   | Poor       | Trim / filter           |
-| <10     | Bad        | Likely sequencing error |
+| <10     | Very low quality | Elevated risk of a base-call error |
+
+These are illustrative guidelines, not universal trimming rules. Quality-control tools such as FastQC summarize read quality; trimming or filtering decisions depend on the quality profile and the downstream analysis.
 
 
 
@@ -123,36 +147,38 @@ Illumina machines use Phred+33 encoding, meaning the ASCII code of the character
 
 Before measuring gene expression from RNA-seq data, we must determine where each sequencing read originated in the genome. This process is often called mapping or alignment. Mapping refers to finding the approximate genomic region a read comes from, while alignment describes the precise, base-by-base match between the read and the genome, including mismatches, gaps, or splice junctions. In RNA-seq, both are essential because transcripts contain exons separated by introns, so many reads span exon–exon boundaries and require a splice-aware aligner.
 
-Several tools exist for aligning next-generation sequencing reads, such as **BWA**, **Bowtie2**, **HISAT2**, and **STAR**. However, not all of them are suitable for RNA-seq. Tools like **BWA** or **Bowtie2** are excellent for DNA-seq but cannot model splicing. **HISAT2** and **STAR** are both splice-aware, but **STAR** has become the gold standard for bulk RNA-seq because it is exceptionally **fast**, **highly accurate**, and **specifically optimized to detect splice junctions**. 
+Several tools exist for aligning next-generation sequencing reads, such as **BWA**, **Bowtie2**, **HISAT2**, and **STAR**. However, not all of them are suitable for RNA-seq. Tools like **BWA** or **Bowtie2** are widely used for DNA-seq but are not splice-aware genome aligners. **HISAT2** and **STAR** are both splice-aware. **STAR** is widely used for bulk RNA-seq because it is fast and specifically designed to detect splice junctions. 
 
 **STAR** uses two main reference genome files before mapping RNA-seq reads:
 
 - **FASTA** file (.fa or .fasta): contains the reference genome DNA sequence.
-- **GTF** file (.gtf): contains the genome annotation, including the positions of genes, exons, transcripts, and splice junctions.
+- **GTF** file (.gtf): contains the genome annotation, including the coordinates of genes, exons and transcripts; known splice junctions can be inferred from exon coordinates.
 
-STAR first uses the FASTA and GTF files to build a **genome index**. It then maps the sequencing reads from FASTQ files to this indexed reference genome. The **GTF** annotation helps **STAR** recognize known exon boundaries and splice junctions, which is especially important for RNA-seq read alignment.
+In this annotation-guided workflow, STAR uses the FASTA and GTF files to build a **genome index**. The genome FASTA provides the reference sequence; the GTF provides annotation and is not itself a sequence file. It then maps the sequencing reads from FASTQ files to this indexed reference genome. The **GTF** annotation helps **STAR** recognize known exon boundaries and splice junctions, which is especially important for RNA-seq read alignment.
 
 <img src="../assets/Alaigning_1.png" alt="Aligning to the transcriptome vs Genome" width="800">
 
-**STAR** produces **BAM** files containing the sequencing reads after they have been aligned to the reference genome. **BAM** files store information such as where each read maps, the alignment quality, and other alignment details.
+**STAR** can produce **BAM** files containing sequencing reads and their alignment records. **BAM** (Binary Alignment/Map) is the compressed binary representation of the human-readable **SAM** (Sequence Alignment/Map) format. BAM files store information such as read identifiers, genomic coordinates, mapping quality, alignment operations, read sequences, base quality scores and optional tags. Depending on the output settings, they may also include unmapped reads.
 
-**Example interpretation of a BAM file**
+**Example interpretation of an alignment record from a BAM file (shown in SAM format)**
 
-```less
+A BAM file is binary, so we use a tool such as `samtools view` to inspect its alignment records as text. The following teaching example abbreviates the sequence and quality fields with `...`; a complete SAM record contains the full fields and is tab-separated.
+
+```text
 SRR6849240.5225765   0   1   14518   0   76M   *   0   0   CCCCGC...GTCA   AAAAAE...E/E/   NH:i:8  HI:i:1  AS:i:74  nM:i:0
 ```
 
 **SRR6849240.5225765** → Read name
 
-**0** → FLAG = primary alignment, forward strand
+**0** → FLAG = mapped, primary, forward-strand alignment; no paired-end flags are set
 
 **1** → Chromosome 1
 
 **14518** → Alignment start position on chr1
 
-**0** (MAPQ) → Low mapping quality → read maps to many locations
+**0** (MAPQ) → Low confidence in the mapping location. In this example, the `NH:i:8` tag shows that the read maps to multiple locations. MAPQ is not the same as the base-call Phred score.
 
-**76M** → CIGAR: 76 bases match perfectly
+**76M** → CIGAR: 76 aligned positions; `M` can represent either a matching or a mismatching base. The CIGAR operation alone does not establish a perfect match. In a splice-aware alignment, `N` can represent a skipped reference region such as an intron.
 
 **SEQ** → Read sequence (76 bp)
 
@@ -160,27 +186,31 @@ SRR6849240.5225765   0   1   14518   0   76M   *   0   0   CCCCGC...GTCA   AAAAA
 
 **NH:i:8** → This read aligns to 8 different genomic locations (multi-mapped)
 
-**HI:i:1** → This is the 1st of those 8 reported alignments (the primary one)
+**HI:i:1** → Hit index 1 among the reported alignments. The FLAG, rather than the hit index alone, identifies whether this is a primary alignment.
 
-**AS:i:74** → Alignment score = 74 (strong alignment)
+**AS:i:74** → Alignment score = 74, calculated using the aligner’s scoring scheme. Its interpretation depends on that scheme and the read length.
 
-**nM:i:0** → Number of mismatches = 0 (perfect match)
+**nM:i:0** → STAR reports zero mismatches. Together with `76M`, this indicates no mismatches in the shown aligned region; it does not imply that the mapping location is unique.
+
+For further reading: [SAM/BAM format specification](https://github.com/samtools/hts-specs/blob/master/SAMv1.tex) and [SAM optional tags](https://github.com/samtools/hts-specs/blob/master/SAMtags.tex).
  
 ---- 
 
 ## Quantifying Gene Expression by featureCounts
 
-featureCounts quantifies gene expression by counting how many aligned RNA-seq reads overlap each gene. It uses the aligned BAM files together with a GTF annotation file and produces a gene count matrix, which can then be used for downstream differential expression analysis.
+featureCounts quantifies gene expression by assigning aligned RNA-seq reads (or fragments in paired-end counting mode) to annotated genomic features. For gene-level counting, it typically groups annotated exons by gene ID. It uses the aligned BAM files together with a GTF annotation file and produces raw gene-level counts, which can then be combined into a gene count matrix for downstream differential expression analysis. The GTF is needed to identify which annotated gene or exon overlaps each aligned read or fragment. The BAM and GTF must refer to the same genome assembly.
+
+In the resulting count matrix, **rows represent genes, columns represent samples**, and each cell contains the raw count assigned to that gene in that sample. Additional annotation columns may be present in the original featureCounts output.
 Although featureCounts is one of the fastest and most widely used tools for counting reads that overlap annotated genes, several other methods exist depending on the analysis needs.
 
 | Tool                            | Type                                           | Input                  | Speed                  | Outputs                      | Strengths                                                                | Limitations                                  |
 | ------------------------------- | ---------------------------------------------- | ---------------------- | ---------------------- | ---------------------------- | ------------------------------------------------------------------------ | -------------------------------------------- |
-| **featureCounts** (Subread)     | Aligned read counter                           | BAM                    |   **Very fast**        | Raw gene counts              | Highly efficient; widely used; supports strandness & exon-level counting | Requires aligned reads (BAM)                 |
+| **featureCounts** (Subread)     | Aligned read counter                           | BAM                    |   **Very fast**        | Raw gene counts              | Highly efficient; widely used; supports strandedness & exon-level counting | Requires aligned reads (BAM)                 |
 | **HTSeq-count**                 | Aligned read counter                           | BAM                    |   **Slow**             | Raw gene counts              | Very configurable; simple counting logic                                 | Slow on large datasets; single-threaded      |
 | **STAR --quantMode GeneCounts** | Built-in aligner counter                       | BAM (during alignment) |   Fast (no extra step) | 3 count types per gene       | Convenient; no extra tools needed                                        | Less flexible; limited annotation handling   |
 | **RSEM**                        | Probabilistic gene & transcript quantification | FASTQ/BAM              |   Moderate             | TPM, FPKM, counts            | Models isoforms; widely used in publications                             | More computationally expensive; more complex |
-| **Kallisto**                    | Alignment-free transcript quantification       | FASTQ                  |   **Very fast**        | Transcript-level TPM, counts | Lightweight; excellent speed & accuracy                                  | Requires tximport to convert to gene-level   |
-| **Salmon**                      | Alignment-free / quasi-mapping quantification  | FASTQ                  |   **Very fast**        | Transcript-level TPM, counts | Bias correction; modern, accurate                                        | Also requires tximport for DEA               |
+| **Kallisto**                    | Alignment-free transcript quantification       | FASTQ                  |   **Very fast**        | Transcript-level TPM, counts | Lightweight; excellent speed & accuracy                                  | Can use tximport to summarize transcript-level estimates for gene-level DEA   |
+| **Salmon**                      | Alignment-free / quasi-mapping quantification  | FASTQ                  |   **Very fast**        | Transcript-level TPM, counts | Bias correction; modern, accurate                                        | Can use tximport to import transcript-level estimates for DEA               |
 
 
 # Bulk RNA-seq Differential Expression and Pathway Enrichment Analysis in R/RStudio
@@ -195,7 +225,7 @@ DEA tests which genes show statistically significant changes in expression betwe
 MS vs Control
 ```
 
-DEA tools work on **raw counts**, model the variability between biological replicates, apply normalization, and perform statistical testing.
+The count-based workflows introduced here start from **raw counts**, account for library differences and variability between biological replicates, and perform statistical testing. DESeq2 and edgeR model counts directly; limma-voom transforms counts to logCPM and estimates precision weights before fitting linear models.
 
 The most widely used tools in bulk RNA-seq are:
 
@@ -210,7 +240,7 @@ They all aim to answer the same question:
 However, they differ in how they normalize counts, model variance, and handle different experimental designs.
 
 A key point is that **biological replicates are essential** for reliable statistics.  
-Technical replicates are usually merged at the count level instead of being treated as independent samples.
+Technical sequencing replicates of the same biological sample (for example, sequencing the same library across multiple lanes) are usually combined rather than treated as independent biological samples.
 
 ---
 
@@ -243,6 +273,8 @@ For example, one sample may have 20 million reads while another has 35 million r
 
 Normalization adjusts for these differences so that expression values can be compared fairly across samples.
 
+For example, if one sample has twice the sequencing depth of another, a gene may have approximately twice as many raw counts even if its relative expression has not changed. Raw count differences alone are therefore not sufficient evidence of differential expression.
+
 Different RNA-seq tools use different normalization strategies.
 
 ---
@@ -256,7 +288,7 @@ It adjusts each sample based on its total library size.
 The formula is:
 
 ```text
-CPM = raw count / total mapped reads in the sample × 1,000,000
+CPM = raw count / library size × 1,000,000
 ```
 
 Example:
@@ -269,7 +301,18 @@ CPM = 500 / 10,000,000 × 1,000,000
 CPM = 50
 ```
 
-This means the gene has 50 counts per million reads.
+This means the gene has 50 counts per million assigned reads (or fragments, depending on the counting mode).
+
+Here, library size means the total assigned counts in the count matrix for that sample. In simplified examples, total mapped reads may be used as the denominator, but mapped reads and assigned gene counts are not necessarily identical. Use the same definition consistently.
+
+**Example — why raw counts can be misleading:**
+
+| Sample | Gene count | Library size | CPM |
+|---|---:|---:|---:|
+| Sample A | 500 | 10,000,000 | 50 |
+| Sample B | 1,000 | 20,000,000 | 50 |
+
+Although the raw gene count is twice as high in Sample B, the CPM is the same. This simple example illustrates why sequencing depth must be considered before comparing expression. CPM alone, however, cannot establish whether a gene is differentially expressed; a statistical analysis of biological replicates is needed.
 
 CPM is useful for:
 
@@ -283,7 +326,7 @@ However, CPM alone does not fully correct for **composition bias**.
 Composition bias happens when a few highly expressed genes take up a large fraction of reads in one sample.  
 This can make the remaining genes look artificially lower, even if they did not biologically change.
 
-In edgeR, CPM values can be calculated using:
+In edgeR, CPM values can be calculated using the following example, assuming `dge` is a `DGEList` object already created from raw counts. These edgeR snippets illustrate the method; the main practical workflow below uses DESeq2. If TMM factors have been calculated, `cpm(dge)` uses effective library sizes by default.
 
 ```r
 cpm_values <- cpm(dge)
@@ -312,15 +355,15 @@ For example, imagine two samples have similar total read numbers, but in one sam
 Those genes consume a large proportion of the sequencing reads.  
 As a result, other genes may appear lower in that sample even when they did not truly decrease.
 
-TMM solves this by comparing each sample to a reference sample and estimating a normalization factor.
+TMM addresses this by comparing each sample to a reference sample and estimating a normalization factor. Effective library size is calculated as the original library size multiplied by its TMM normalization factor.
 
 The method works by:
 
 1. Comparing gene expression ratios between samples
 2. Removing genes with extreme expression differences
 3. Removing genes with very high or very low expression
-4. Calculating a trimmed mean of the remaining log-ratios
-5. Using this trimmed mean as a normalization factor
+4. Calculating a weighted trimmed mean of the remaining log-ratios
+5. Converting the trimmed log-ratio estimate to a scaling factor (on the original scale)
 
 In edgeR:
 
@@ -356,7 +399,7 @@ The goal is to correct for sequencing depth while reducing the influence of high
 
 ### Step 1: Create a Reference for Each Gene
 
-For each gene, DESeq2 calculates the **geometric mean** of its counts across all samples.
+For each gene, DESeq2 calculates the **geometric mean** of its counts across all samples. Under the default median-of-ratios method, genes with a geometric mean of zero are not used in size-factor estimation.
 
 Example:
 
@@ -404,8 +447,8 @@ median = 1
 This median becomes the **size factor**.
 
 ```text
-size factor > 1 → sample has more reads than average
-size factor < 1 → sample has fewer reads than average
+size factor > 1 → counts are scaled down relative to the reference
+size factor < 1 → counts are scaled up relative to the reference
 ```
 
 ---
@@ -427,10 +470,10 @@ Size factor = 2
 Normalized count = 200 / 2 = 100
 ```
 
-This method assumes that most genes are not differentially expressed.  
+This method works well when most genes are unchanged or when increases and decreases are sufficiently balanced. Strong global shifts in RNA abundance may require additional experimental controls or alternative normalization strategies.  
 Because it uses the median instead of the total count, it is less affected by a few extremely highly expressed genes.
 
-In DESeq2, size factors can be viewed using:
+In DESeq2, once the object `dds` has been created and size factors have been estimated (see Sections 9–12), size factors can be viewed using:
 
 ```r
 sizeFactors(dds)
@@ -457,7 +500,7 @@ normalized_counts <- counts(dds, normalized = TRUE)
 
 No. Normalization does not change the original sequencing data or force all samples to have exactly the same number of reads. Instead, it adjusts for differences in sequencing depth and, depending on the method, RNA composition, allowing gene expression to be compared more fairly across samples.
 
-CPM expresses counts on a common per-million scale, whereas DESeq2 and TMM estimate sample-specific normalization factors. With these methods, the normalized count totals do not necessarily have to be identical.
+CPM expresses counts on a common per-million scale, whereas DESeq2 and TMM estimate sample-specific normalization factors. With DESeq2 or TMM, normalized count totals do not necessarily have to be identical. None of these methods physically changes the original number of sequenced reads.
 
 ---
 
@@ -471,7 +514,7 @@ For differential expression testing:
 
 Do not input already normalized CPM values into DESeq2 or edgeR for DEA testing.
 
-Normalization is performed internally by the analysis method.
+Normalization is estimated and incorporated by the analysis workflow (for example, `DESeq()` estimates size factors, and edgeR uses normalization factors in its model). Do not supply VST-transformed values, percentages, or manually normalized CPM values as raw counts to DESeq2.
 
 ---
 
@@ -493,9 +536,12 @@ Model fitting
 Statistical test
     │
     ▼
-Significant difference?
-    ├── Yes → DEG
-    └── No  → Not a DEG
+Multiple-testing correction
+    │
+    ▼
+Meets the chosen statistical and effect-size criteria?
+    ├── Yes → Selected DEG
+    └── No  → Not selected under these criteria
 ```
 
 ---
@@ -619,7 +665,7 @@ The file you need is:
 # Define local paths
 # ============================================================
 
-assets_dir <- "your prefered path at your local computer"
+assets_dir <- "your preferred path on your local computer"
 
 counts_path <- file.path(assets_dir, "featureCounts_counts_matrix.tsv")
 
@@ -652,6 +698,8 @@ colnames(counts_raw)
 # 5. Prepare Count Matrix
 
 The input count matrix should have genes as rows and samples as columns.
+
+For this featureCounts dataset, the count values should be non-negative integers. Missing or invalid values should be investigated rather than silently replaced with zero; a zero represents no counts assigned to that gene in that sample.
 
 The gene column may be named:
 
@@ -691,7 +739,13 @@ rownames(cts) <- gene_ids
 
 cts[] <- lapply(cts, function(x) as.numeric(as.character(x)))
 
-cts[is.na(cts)] <- 0
+if (anyNA(cts) || any(!is.finite(as.matrix(cts)))) {
+  stop("Missing or non-numeric counts detected. Check the original input file.")
+}
+
+if (any(as.matrix(cts) < 0) || any(as.matrix(cts) != round(as.matrix(cts)))) {
+  stop("Expected non-negative integer gene counts. Check the original input file.")
+}
 
 cts <- round(cts)
 
@@ -715,7 +769,7 @@ SRR6849255, SRR6849256, SRR6849257 = Control
 
 ```r
 # ============================================================
-# Optional: reorder samples
+# Verify and reorder samples
 # ============================================================
 
 expected_samples <- c(
@@ -723,9 +777,11 @@ expected_samples <- c(
   "SRR6849255", "SRR6849256", "SRR6849257"
 )
 
-if (all(expected_samples %in% colnames(cts))) {
-  cts <- cts[, expected_samples]
+if (!setequal(expected_samples, colnames(cts)) || anyDuplicated(colnames(cts))) {
+  stop("Sample names do not match the six expected samples. Check the count matrix before continuing.")
 }
+
+cts <- cts[, expected_samples, drop = FALSE]
 
 colnames(cts)
 ```
@@ -755,6 +811,8 @@ coldata
 ```
 
 Check that count matrix and metadata match:
+
+The condition labels above must describe the actual samples, not merely their positions. Section 6 verifies the six sample names and places them in the expected order. If you use another dataset, update the sample identifiers and their condition labels together.
 
 ```r
 # ============================================================
@@ -864,6 +922,8 @@ sizeFactors(dds)
 
 The size factors show how much each sample is scaled during DESeq2 normalization.
 
+A size factor reflects relative scaling, not necessarily the ratio of total mapped reads. The original counts remain stored in `dds`; `counts(dds, normalized = TRUE)` provides normalized values for inspection.
+
 ---
 
 # 13. Dispersion Plot
@@ -875,24 +935,26 @@ The size factors show how much each sample is scaled during DESeq2 normalization
 
 plotDispEsts(dds)
 
+png(file.path(assets_dir, "Disp_plot.png"), width = 800, height = 600)
+plotDispEsts(dds)
 dev.off()
 ```
 
 <p align="center">
-  <img src="/assets/Disp_plot.png" alt="Dispersion plot" width="800">
+  <img src="../assets/Disp_plot.png" alt="Dispersion plot" width="800">
 </p>
 
 The **dispersion plot** shows:
 
-- **Black dots**: raw observed dispersion for each gene
+- **Black dots**: gene-wise dispersion estimates
 - **Red curve**: fitted dispersion trend
-- **Blue circles**: final shrunken dispersions used in testing
+- **Blue circles**: final dispersion estimates used in testing (outlier estimates may remain unshrunken)
 
 Low-count genes usually have more variability.  
 High-count genes usually have more stable expression estimates.
 
 DESeq2 shrinks noisy gene-wise dispersion estimates toward the fitted trend.  
-This stabilizes variance estimates and prevents unstable genes from dominating the analysis.
+This stabilizes estimates of biological variability, particularly when replicate numbers are limited.
 
 ---
 
@@ -911,15 +973,15 @@ dev.off()
 ```
 
 <p align="center">
-  <img src="/assets/MAplot.png" alt="MAplot" width="800">
+  <img src="../assets/MAplot.png" alt="MAplot" width="800">
 </p>
 
 The **MA plot** shows:
 
 - **M**: log2 fold change
 - **A**: average expression
-- **Grey points**: all genes
-- **Blue points**: significantly differentially expressed genes
+- **Grey points**: genes not highlighted as statistically significant
+- **Colored points** (blue in this example): genes with adjusted p-values below the MA plot’s significance threshold. The default threshold may differ from the DEG selection criteria in Section 20; the MA plot does not automatically apply the fold-change cutoff.
 
 Genes with positive log2FC are upregulated in MS.  
 Genes with negative log2FC are downregulated in MS.
@@ -954,10 +1016,10 @@ ggsave(
 ```
 
 <p align="center">
-  <img src="/assets/PCAplot.png" alt="PCAplot" width="800">
+  <img src="../assets/PCAplot.png" alt="PCAplot" width="800">
 </p>
 
-The PCA plot shows how samples group based on overall gene-expression patterns after normalization and variance-stabilizing transformation.
+The PCA plot shows how samples group based on gene-expression patterns after normalization and variance-stabilizing transformation. PCA summarizes major sources of variation in the samples; nearby points have similar profiles in the displayed principal components. The percentages on the axes indicate how much variation those components explain. VST values are used for exploratory plots, not as input to count-based differential expression testing.
 
 Possible interpretations:
 
@@ -980,7 +1042,7 @@ If one sample does not cluster with the other samples from the same condition, s
 
 - Differences in tissue or cell-type composition.
 
-- Technical explanations:
+**Technical explanations:**
 
 - Differences in RNA or sequencing quality.
 
@@ -1004,23 +1066,23 @@ For example:
 
 - Check whether technical variables, such as sequencing batch, could explain the observed clustering.
 
-- An unusual position in a PCA plot does not automatically mean that the sample is of poor quality. A sample may represent genuine biological variation.
+An unusual position in a PCA plot does not automatically mean that the sample is of poor quality. A sample may represent genuine biological variation.
 
-- Therefore, a sample should not be excluded solely because it does not cluster with the other samples in its experimental condition. Sample exclusion should be supported by documented evidence.
+Therefore, a sample should not be excluded solely because it does not cluster with the other samples in its experimental condition. Sample exclusion should be supported by documented evidence.
 
-Self-check question
+**Self-check question**
 
-[]Imagine that two samples from a treatment group cluster closely together, but the third treatment sample is located close to the control group.
+Imagine that two samples from a treatment group cluster closely together, but the third treatment sample is located close to the control group.
 
-[]What could explain this observation?
-
-[]What information or additional analysis would help you investigate this sample?
-
-[]Would you immediately remove this sample from the differential expression analysis? Why or why not?
+- [ ] What could explain this observation?
+- [ ] What information or additional analysis would help you investigate this sample?
+- [ ] Would you immediately remove this sample from the differential expression analysis? Why or why not?
 
 ---
 
 # 16. Sample Distance Heatmap
+
+This heatmap summarizes distances between samples using VST-transformed expression values. Both axes represent samples. Smaller distances indicate more similar expression profiles. Compare this heatmap with the PCA plot as an additional quality-control check.
 
 ```r
 # ============================================================
@@ -1060,6 +1122,10 @@ dev.off()
 
 # 17. Extract DESeq2 Results
 
+The contrast `c("condition", "MS", "Control")` defines MS relative to Control: positive log2 fold changes indicate higher expression in MS, and negative values indicate lower expression in MS.
+
+The two non-default options below are retained for this course example. `cooksCutoff = FALSE` disables Cook’s-distance-based filtering of results, and `independentFiltering = FALSE` disables automatic independent filtering of low-information genes. These settings are not general recommendations: in a new analysis, normally start with the defaults and investigate outliers before disabling safeguards. See the [DESeq2 vignette](https://bioconductor.org/packages/release/bioc/vignettes/DESeq2/inst/doc/DESeq2.html).
+
 ```r
 # ============================================================
 # Extract DESeq2 results
@@ -1084,6 +1150,8 @@ head(res_tbl)
 ---
 
 # 18. Shrink Log2 Fold Changes
+
+Fold-change shrinkage stabilizes noisy effect-size estimates, especially for genes with low counts or high uncertainty. The workflow below uses the `normal` shrinkage method retained from the original course example. The p-values and adjusted p-values come from the original statistical test; the shrunken log2 fold changes are used for interpretation and effect-size filtering in the following sections.
 
 ```r
 # ============================================================
@@ -1159,10 +1227,10 @@ write_tsv(
 
 # 20. Identify Differentially Expressed Genes
 
-A differentially expressed gene should show:
+A gene is statistically differentially expressed when there is sufficient evidence against the null hypothesis of no expression difference, according to the chosen statistical criterion. For the **selected DEG list in this tutorial**, we consider:
 
-1. A large enough expression change
-2. Consistent differences across biological replicates
+1. The magnitude of the estimated expression change (an analysis-specific effect-size threshold)
+2. Variability across biological replicates, which is accounted for by the statistical model
 3. Statistical significance after multiple-testing correction
 
 In this tutorial, we use:
@@ -1178,9 +1246,11 @@ The thresholds used to select differentially expressed genes depend on the biolo
 
 For example, we may use an adjusted p-value < 0.05 together with an absolute log2 fold change > 0.5 in one analysis, or a more stringent absolute log2 fold change ≥ 1 in another analysis.
 
-An absolute log2 fold change of 1 corresponds to a twofold increase or a twofold decrease in expression.
+An absolute log2 fold change of 1 corresponds to an expression ratio of 2 (twice the reference level) or 0.5 (half the reference level).
 
 Always apply the thresholds specified for the particular analysis or exercise. A gene may have a statistically significant adjusted p-value but still not meet the selected fold-change threshold.
+
+For example, a gene with `padj = 0.01` and `log2FC = +0.75` meets the tutorial criteria but does not meet a criterion of `|log2FC| ≥ 1`. The effect-size filter is applied to an estimated log2 fold change; it is not itself a formal statistical test that the true effect exceeds the chosen threshold.
 
 
 ```r
@@ -1220,7 +1290,7 @@ However, RNA-seq analysis involves statistical testing of thousands of genes sim
 
 To address this multiple-testing problem, we commonly apply the **Benjamini-Hochberg** procedure to control the **False Discovery Rate (FDR)**.
 
-The **adjusted p-value**, also called **padj**, is the p-value after FDR correction, commonly using the Benjamini-Hochberg method.
+The **adjusted p-value**, also called **padj**, is the p-value adjusted for multiple testing. In DESeq2, the default adjustment method is Benjamini-Hochberg. A p-value (raw or adjusted) is not the probability that the null hypothesis is true.
 
 An adjusted p-value threshold of 0.05 aims to control the expected proportion of false discoveries among the genes declared statistically significant at 5%, under the assumptions of the procedure.
 
@@ -1232,7 +1302,7 @@ In practice, we usually use:
 padj < 0.05
 ```
 
-This means that among the genes called significant, about 5% are expected to be false discoveries.
+Under the assumptions of the Benjamini-Hochberg procedure, this targets an expected false-discovery proportion of at most 5% among the rejected hypotheses. It does not guarantee that exactly 5% of the significant genes in a particular dataset are false discoveries, or that each significant gene has a 5% probability of being a false discovery. Additional filtering by an estimated fold-change threshold is an analytical selection step and does not by itself establish the same FDR guarantee for that subset.
 
 ---
 
@@ -1254,6 +1324,8 @@ A good answer would be:
 ---
 
 # 22. Volcano Plot
+
+A volcano plot combines effect size (log2 fold change on the x-axis) with statistical evidence (−log10 of the adjusted p-value on the y-axis). The dashed lines indicate the thresholds defined in Section 20. Red points are selected upregulated genes, blue points are selected downregulated genes, and grey points do not meet both criteria.
 
 ```r
 # ============================================================
@@ -1332,7 +1404,7 @@ ggsave(
 ```
 
 <p align="center">
-  <img src="/assets/DEGs_Volcano.png" alt="DEGs_Volcano" width="900">
+  <img src="../assets/DEGs_Volcano.png" alt="DEGs_Volcano" width="900">
 </p>
 
 ---
@@ -1341,31 +1413,29 @@ ggsave(
 
 | log2FC | Meaning | Fold change |
 |---|---|---|
-| +1 | Upregulated | 2 times higher |
-| +2 | Strongly upregulated | 4 times higher |
-| -1 | Downregulated | 2 times lower |
-| -2 | Strongly downregulated | 4 times lower |
-| 0 | No change | Same expression |
+| +1 | Upregulated | 2.00 — twice the reference level |
+| +2 | Upregulated | 4.00 — four times the reference level |
+| -1 | Downregulated | 0.50 — half the reference level (50% lower) |
+| -2 | Downregulated | 0.25 — one quarter of the reference level (75% lower) |
+| 0 | No estimated change | 1.00 — same expression level |
 
-A **DEG** is a gene that shows:
-
-1. A large enough change in expression
-2. Consistent differences across replicates
-3. A statistically significant adjusted p-value
+A gene is included in our **selected DEG list** if it meets the statistical and effect-size criteria in Section 20. Variability across replicates is accounted for by the model. The sign of log2FC tells us the direction of change, but does not establish statistical significance by itself. In this tutorial, the reference condition is Control.
 
 | Gene | log2FC | padj | Interpretation |
 |---|---:|---:|---|
 | GeneA | +1.5 | 0.001 | Strongly upregulated in MS |
 | GeneB | -2.0 | 0.03 | Downregulated in MS |
-| GeneC | 0.2 | 0.8 | No meaningful change |
+| GeneC | 0.2 | 0.8 | Does not meet the DEG criteria; insufficient evidence of differential expression |
 
 ### How to convert log2 fold change into fold change
 
-The log2 fold change represents the expression ratio between two conditions on a logarithmic scale.
+The log2 fold change represents the estimated expression ratio between two conditions on a logarithmic scale. For MS vs Control, `log2FC = log2(expression in MS / expression in Control)` describes the model-estimated ratio, not simply the ratio of raw counts.
 
 To convert a log2 fold change into the actual expression ratio, use:
 
 **Fold change = 2^(log2FC)**
+
+Fold change is the estimated expression ratio of the condition of interest to the reference condition. To express the change as a percentage, use `(fold change − 1) × 100`.
 
 | log2FC | Fold change | Interpretation |
 |---|---:|---|
@@ -1387,6 +1457,16 @@ A negative log2 fold change does not mean that gene expression is negative. It m
 
 **Self-check:** A gene has a log2FC of +1.8 and another gene has a log2FC of -1.3. Calculate their fold changes and explain what they mean biologically.
 
+<details>
+<summary>Check your answer</summary>
+
+- `2^1.8 ≈ 3.48`: estimated expression in MS is approximately 3.48 times the Control level.
+- `2^(-1.3) ≈ 0.41`: estimated expression in MS is approximately 41% of the Control level (about 59% lower).
+
+These estimates indicate direction and magnitude; the adjusted p-values are still needed to assess statistical significance.
+
+</details>
+
 
 ---
 
@@ -1399,7 +1479,7 @@ A negative log2 fold change does not mean that gene expression is negative. It m
 
 gene_variances <- apply(vst_matrix, 1, var)
 
-top_variable_genes <- names(sort(gene_variances, decreasing = TRUE))[1:50]
+top_variable_genes <- head(names(sort(gene_variances, decreasing = TRUE)), 50)
 
 top_variable_matrix <- vst_matrix[top_variable_genes, ]
 
@@ -1439,7 +1519,9 @@ top_deg_matrix_scaled <- t(scale(t(top_deg_matrix)))
 
 deg_labels <- DEGs %>%
   filter(gene_id %in% top_deg_ids) %>%
-  select(gene_id, external_gene_name)
+  dplyr::select(gene_id, external_gene_name)
+
+deg_labels <- deg_labels[match(top_deg_ids, deg_labels$gene_id), , drop = FALSE]
 
 rownames(top_deg_matrix_scaled) <- ifelse(
   is.na(deg_labels$external_gene_name) | deg_labels$external_gene_name == "",
@@ -1465,6 +1547,8 @@ dev.off()
 
 # 26. Prepare Gene Lists for Enrichment Analysis
 
+The background gene list represents genes with interpretable DEA results that could have been selected as DEGs and have a mapped Entrez ID. Use the same identifier type for the DEG list and its background.
+
 ```r
 # ============================================================
 # Prepare gene lists
@@ -1481,7 +1565,7 @@ deg_symbols <- DEGs %>%
   unique()
 
 background_entrez <- res_annot %>%
-  filter(!is.na(ENTREZID)) %>%
+  filter(!is.na(padj), !is.na(log2FoldChange), !is.na(ENTREZID)) %>%
   pull(ENTREZID) %>%
   unique()
 
@@ -1493,6 +1577,8 @@ length(background_entrez)
 ---
 
 # 27. GO Enrichment with clusterProfiler
+
+GO Biological Process enrichment tests whether particular annotated biological processes are overrepresented in the selected DEG list relative to the background. Enrichment suggests associations for further investigation; it does not prove that a pathway is activated or inhibited.
 
 ```r
 # ============================================================
