@@ -695,65 +695,40 @@ colnames(counts_raw)
 
 ---
 
-# 5. Prepare Count Matrix
+## 5. Prepare the Count Matrix
 
-The input count matrix should have genes as rows and samples as columns.
+For differential expression analysis, we need a count matrix in which:
 
-For this featureCounts dataset, the count values should be non-negative integers. Missing or invalid values should be investigated rather than silently replaced with zero; a zero represents no counts assigned to that gene in that sample.
+- **rows = genes**
+- **columns = samples**
+- **values = raw read counts**
 
-The gene column may be named:
-
-```text
-gene
-Gene
-Geneid
-gene_id
-ensembl_gene_id
-```
+In the imported table, the first column (`gene`) contains the Ensembl gene IDs. We will use these gene IDs as the row names and keep only the sample count columns in the matrix.
 
 ```r
 # ============================================================
 # Prepare count matrix
 # ============================================================
 
-possible_gene_cols <- c("gene", "Gene", "Geneid", "gene_id", "ensembl_gene_id")
+# Save the gene IDs
+gene_ids <- counts_raw$gene
 
-gene_col <- possible_gene_cols[possible_gene_cols %in% colnames(counts_raw)][1]
-
-if (is.na(gene_col)) {
-  stop("Could not detect gene column. Please rename the gene column to gene or Geneid.")
-}
-
-gene_ids <- counts_raw[[gene_col]]
-
-annotation_cols <- c(
-  "gene", "Gene", "Geneid", "gene_id", "ensembl_gene_id",
-  "Chr", "Start", "End", "Strand", "Length"
-)
-
+# Remove the gene column and keep only the sample counts
 cts <- counts_raw %>%
-  dplyr::select(-dplyr::any_of(annotation_cols)) %>%
+  dplyr::select(-gene) %>%
   as.data.frame()
 
+# Use the gene IDs as row names
 rownames(cts) <- gene_ids
 
-cts[] <- lapply(cts, function(x) as.numeric(as.character(x)))
+# Convert the count table to a matrix
+cts <- as.matrix(cts)
 
-if (anyNA(cts) || any(!is.finite(as.matrix(cts)))) {
-  stop("Missing or non-numeric counts detected. Check the original input file.")
-}
-
-if (any(as.matrix(cts) < 0) || any(as.matrix(cts) != round(as.matrix(cts)))) {
-  stop("Expected non-negative integer gene counts. Check the original input file.")
-}
-
-cts <- round(cts)
-
+# Check the prepared count matrix
 head(cts)
 dim(cts)
 colSums(cts)
 ```
-
 ---
 
 # 6. Reorder Samples
