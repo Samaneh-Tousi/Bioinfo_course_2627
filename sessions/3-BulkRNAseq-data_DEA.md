@@ -1104,7 +1104,9 @@ You should see that the number of genes decreases after filtering.
 
 ---
 
-# 11. Run DESeq2
+## 11. Run DESeq2
+
+Now we can run the differential expression analysis.
 
 ```r
 # ============================================================
@@ -1115,6 +1117,19 @@ dds <- DESeq(dds)
 
 dds
 ```
+
+### What is happening here?
+
+The `DESeq()` function performs the main statistical steps of the analysis:
+
+1. **Normalization** – estimates size factors to account for differences in library size between samples.
+2. **Dispersion estimation** – estimates how much gene counts vary between biological samples.
+3. **Model fitting and statistical testing** – fits a negative binomial model and tests for expression differences between **MS and Control**.
+
+> **Important:** DESeq2 performs the normalization internally. The original raw counts are not manually replaced or transformed before running `DESeq()`.
+
+After this step, the `dds` object contains the information needed to extract the differential expression results.
+
 
 ---
 
