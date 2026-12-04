@@ -1041,17 +1041,66 @@ At this point, we have created the DESeq2 dataset, but the differential expressi
 
 ---
 
-# 10. Filter Low-Count Genes
+## 10. Filter Low-Count Genes
+
+RNA-seq datasets often contain many genes with very low counts or no counts at all.
+
+These genes provide little information for differential expression analysis. Removing them can reduce the size of the dataset, speed up the analysis, and improve downstream visualizations.
+
+For this dataset, each experimental group contains **3 samples**:
+
+```text
+3 MS samples
+3 Control samples
+```
+
+We will keep genes that have at least **10 counts in at least 3 samples**.
 
 ```r
 # ============================================================
 # Filter low-count genes
 # ============================================================
 
-dds <- dds[rowSums(counts(dds)) >= 10, ]
+# Number of genes before filtering
+nrow(dds)
 
-dds
+# Keep genes with at least 10 counts in at least 3 samples
+keep <- rowSums(counts(dds) >= 10) >= 3
+
+dds <- dds[keep, ]
+
+# Number of genes after filtering
+nrow(dds)
 ```
+
+### What is happening here?
+
+The expression:
+
+```r
+counts(dds) >= 10
+```
+
+checks whether each gene has at least 10 counts in each sample.
+
+Then:
+
+```r
+rowSums(counts(dds) >= 10) >= 3
+```
+
+keeps genes that meet this condition in at least **3 samples**.
+
+Compare the number of genes before and after filtering using:
+
+```r
+nrow(dds)
+```
+
+You should see that the number of genes decreases after filtering.
+
+**Important:** This step removes genes with very little expression information. It does **not** normalize the counts. DESeq2 normalization will be performed in the next steps.
+
 
 ---
 
