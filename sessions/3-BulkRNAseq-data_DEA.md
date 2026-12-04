@@ -882,6 +882,7 @@ coldata$condition <- factor(
 
 coldata
 ```
+> **Reference level:** In R, the first level of a factor is used as the reference by default. By setting `levels = c("Control", "MS")`, **Control** becomes the reference group, so DESeq2 will estimate expression changes for **MS compared with Control**.
 
 With this setup:
 
