@@ -1126,7 +1126,7 @@ The `DESeq()` function performs the main statistical steps of the analysis:
 2. **Dispersion estimation** – estimates how much gene counts vary between biological samples.
 3. **Model fitting and statistical testing** – fits a negative binomial model and tests for expression differences between **MS and Control**.
 
-> **Important:** DESeq2 performs the normalization internally. The original raw counts are not manually replaced or transformed before running `DESeq()`.
+**Important:** DESeq2 performs the normalization internally. The original raw counts are not manually replaced or transformed before running `DESeq()`.
 
 After this step, the `dds` object contains the information needed to extract the differential expression results.
 
