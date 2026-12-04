@@ -1731,7 +1731,7 @@ This file contains the genes that meet both the adjusted p-value and log2 fold-c
 
 ---
 
-## 19. p-value, Adjusted p-value, and FDR
+## 20. p-value, Adjusted p-value, and FDR
 
 In differential expression analysis, thousands of genes are tested at the same time.
 
@@ -1980,7 +1980,7 @@ Therefore, the selected DEGs are mainly found:
 
 ---
 
-# 23. What log2 Fold Change Means
+# 22. What log2 Fold Change Means
 
 The **log2 fold change (log2FC)** describes the direction and magnitude of the expression difference between two conditions.
 
@@ -2089,7 +2089,7 @@ Remember that these values describe the **direction and magnitude** of the expre
 </details>
 
 ---
-# 24. Heatmap of Top DEGs
+# 23. Heatmap of Top DEGs
 
 We can visualize the expression patterns of the **most statistically significant differentially expressed genes (DEGs)** across the samples.
 
@@ -2191,7 +2191,7 @@ Also examine whether samples from the same condition tend to show similar expres
 > **Important:** These genes were already selected as DEGs based on the chosen `padj` and `|log2FC|` criteria. The heatmap is used to visualize their expression patterns; it is not an additional statistical test.
 
 
-# 25. Heatmap of the 50 Most Variable Genes
+# 24. Heatmap of the 50 Most Variable Genes
 
 Another way to explore the RNA-seq data is to visualize the genes that vary the most across all six samples.
 
@@ -2283,7 +2283,7 @@ Ask:
 
 ---
 
-# 26. Prepare Gene Lists for Enrichment Analysis
+# 25. Prepare Gene Lists for Enrichment Analysis
 
 Differential expression analysis tells us **which genes change**, but enrichment analysis helps us investigate **which biological functions or pathways are represented among those genes**.
 
@@ -2338,7 +2338,7 @@ Therefore, the background should represent the genes that were actually tested i
 
 ---
 
-# 27. GO Biological Process Enrichment Analysis
+# 26. GO Biological Process Enrichment Analysis
 
 Differential expression analysis identifies individual genes that change between MS and Control. However, we may also want to know whether these DEGs are associated with particular **biological processes**.
 
