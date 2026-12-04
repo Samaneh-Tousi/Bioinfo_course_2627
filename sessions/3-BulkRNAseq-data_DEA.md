@@ -981,6 +981,8 @@ The plot will be saved as:
 ```text
 bulkRNAseq_library_sizes.png
 ```
+
+![Library size per sample](../assets/Library_size_per_sample.png)
 ---
 
 # 9. DESeq2 Differential Expression Analysis
