@@ -2185,6 +2185,7 @@ Also examine whether samples from the same condition tend to show similar expres
 
 > **Important:** These genes were already selected as DEGs based on the chosen `padj` and `|log2FC|` criteria. The heatmap is used to visualize their expression patterns; it is not an additional statistical test.
 
+---
 
 # 24. Heatmap of the 50 Most Variable Genes
 
@@ -2192,7 +2193,7 @@ Another way to explore the RNA-seq data is to visualize the genes that vary the 
 
 Here, we select the **50 genes with the highest variance** in the VST-transformed expression data.
 
-Unlike the previous heatmap, these genes are selected based on **variability across samples**, not statistical significance.
+Unlike the previous DEG heatmap, these genes are selected based on **variability across samples**, not statistical significance.
 
 ```r
 # ============================================================
@@ -2216,6 +2217,36 @@ top_variable_matrix_scaled <- t(
   scale(t(top_variable_matrix))
 )
 ```
+
+### Add gene symbols as row labels
+
+The rows of the VST expression matrix are identified by **Ensembl gene IDs**.
+
+To make the heatmap easier to interpret, we will display the corresponding **gene symbols** when available.
+
+```r
+# Get gene symbols for the selected variable genes
+variable_labels <- res_annot %>%
+  filter(gene_id %in% top_variable_genes) %>%
+  dplyr::select(gene_id, gene_symbol)
+
+# Put the labels in the same order as the heatmap matrix
+variable_labels <- variable_labels[
+  match(top_variable_genes, variable_labels$gene_id),
+  ,
+  drop = FALSE
+]
+
+# Use the Ensembl ID if no gene symbol is available
+variable_heatmap_labels <- ifelse(
+  is.na(variable_labels$gene_symbol) |
+    variable_labels$gene_symbol == "",
+  variable_labels$gene_id,
+  variable_labels$gene_symbol
+)
+```
+
+The expression matrix still uses the original Ensembl IDs internally. The gene symbols are used only as labels in the heatmap.
 
 ### Why do we scale the genes?
 
@@ -2246,7 +2277,9 @@ png(
 pheatmap(
   top_variable_matrix_scaled,
   annotation_col = annotation_col,
+  labels_row = variable_heatmap_labels,
   show_rownames = TRUE,
+  fontsize_row = 7,
   main = "Top 50 most variable genes"
 )
 
@@ -2260,6 +2293,8 @@ dev.off()
 ### How to interpret the heatmap
 
 - **Rows** represent the 50 most variable genes.
+- **Gene symbols** are shown when an annotation is available.
+- If no gene symbol is available, the **Ensembl gene ID** is shown instead.
 - **Columns** represent the samples.
 - The sample annotation indicates whether each sample belongs to the **MS** or **Control** group.
 - Samples with similar overall expression patterns may cluster together.
