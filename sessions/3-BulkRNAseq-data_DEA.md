@@ -822,11 +822,17 @@ If the order does not match, DESeq2 could assign the wrong experimental conditio
 
 ---
 
-# 7. Create Sample Metadata
+## 7. Create the Sample Metadata
+
+Now that the samples are in the correct order, we need to tell DESeq2 which samples belong to the **MS group** and which belong to the **Control group**.
+
+This information is stored in a **metadata table**.
+
+Each row represents one sample and contains information about its experimental condition.
 
 ```r
 # ============================================================
-# Create metadata
+# Create sample metadata
 # ============================================================
 
 coldata <- data.frame(
@@ -837,28 +843,70 @@ coldata <- data.frame(
   )
 )
 
-coldata$condition <- factor(coldata$condition, levels = c("Control", "MS"))
-
+# Use the sample IDs as row names
 rownames(coldata) <- coldata$sample
+
+# Check the metadata table
+coldata
+```
+
+You should obtain a table similar to:
+
+```text
+               sample      condition
+SRR6849240     SRR6849240  MS
+SRR6849241     SRR6849241  MS
+SRR6849242     SRR6849242  MS
+SRR6849255     SRR6849255  Control
+SRR6849256     SRR6849256  Control
+SRR6849257     SRR6849257  Control
+```
+
+### Set the reference group
+
+For differential expression analysis, DESeq2 needs to know which group should be used as the **reference**.
+
+Here, we want to compare:
+
+```text
+MS vs Control
+```
+
+Therefore, we set **Control** as the reference level:
+
+```r
+coldata$condition <- factor(
+  coldata$condition,
+  levels = c("Control", "MS")
+)
 
 coldata
 ```
 
-Check that count matrix and metadata match:
+With this setup:
 
-The condition labels above must describe the actual samples, not merely their positions. Section 6 verifies the six sample names and places them in the expected order. If you use another dataset, update the sample identifiers and their condition labels together.
+- a **positive log2 fold change** means higher expression in **MS**
+- a **negative log2 fold change** means lower expression in **MS** compared with Control
+
+### Check that the metadata matches the count matrix
+
+The sample order in the metadata must match the sample order in the count matrix.
+
+Run:
 
 ```r
-# ============================================================
-# Check sample matching
-# ============================================================
-
 all(colnames(cts) == rownames(coldata))
-
-if (!all(colnames(cts) == rownames(coldata))) {
-  stop("Column names of count matrix do not match row names of metadata.")
-}
 ```
+
+You should obtain:
+
+```text
+TRUE
+```
+
+This confirms that each column of the count matrix corresponds to the correct row in the metadata table.
+
+> **Important:** DESeq2 assumes that the columns of the count matrix and the rows of the metadata describe the same samples in the same order.
 
 ---
 
