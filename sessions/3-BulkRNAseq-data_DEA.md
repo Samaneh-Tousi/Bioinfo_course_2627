@@ -1020,7 +1020,7 @@ The three main arguments are:
 
 Because we previously set **Control** as the reference level, the analysis will evaluate expression changes in **MS compared with Control**.
 
-> **Important:** DESeq2 expects **raw, unnormalized counts** as input. Do not manually normalize the count matrix before creating the DESeq2 dataset.
+**Important:** DESeq2 expects **raw, unnormalized counts** as input. Do not manually normalize the count matrix before creating the DESeq2 dataset.
 
 You can check the dimensions of the new DESeq2 object:
 
