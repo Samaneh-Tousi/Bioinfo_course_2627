@@ -2246,7 +2246,7 @@ png(
 pheatmap(
   top_variable_matrix_scaled,
   annotation_col = annotation_col,
-  show_rownames = FALSE,
+  show_rownames = TRUE,
   main = "Top 50 most variable genes"
 )
 
