@@ -1385,31 +1385,27 @@ Imagine that two MS samples cluster closely together, but the third MS sample is
 
 ---
 
-## 16. Sample Distance Heatmap
+## 16. Sample Similarity Heatmap
 
-The PCA plot gives one way to compare the overall expression profiles of the samples. A **sample distance heatmap** provides another view of the same question.
+The PCA plot gives one way to compare the overall expression profiles of the samples. A **sample similarity heatmap** provides another view of the same question.
 
-Here, we calculate the distance between every pair of samples using the **VST-transformed expression values** created in the previous step.
+Here, we calculate the **correlation between every pair of samples** using the VST-transformed expression values created in the previous step.
 
-Smaller distances indicate that two samples have more similar gene-expression profiles.
+A higher correlation means that two samples have more similar overall gene-expression profiles.
 
 ```r
 # ============================================================
-# Sample distance heatmap
+# Sample similarity heatmap
 # ============================================================
 
 # Extract the VST-transformed expression matrix
 vst_matrix <- assay(vsd)
 
-# Calculate distances between samples
-sample_dist <- dist(t(vst_matrix))
-
-# Convert the distances to a matrix
-sample_dist_matrix <- as.matrix(sample_dist)
-
-# Add sample names
-rownames(sample_dist_matrix) <- colnames(vst_matrix)
-colnames(sample_dist_matrix) <- colnames(vst_matrix)
+# Calculate Pearson correlation between samples
+sample_cor <- cor(
+  vst_matrix,
+  method = "pearson"
+)
 
 # Create sample annotation
 annotation_col <- data.frame(
@@ -1423,46 +1419,49 @@ rownames(annotation_col) <- rownames(coldata)
 
 ```r
 png(
-  file.path(assets_dir, "bulkRNAseq_sample_distance_heatmap.png"),
+  file.path(assets_dir, "bulkRNAseq_sample_similarity_heatmap.png"),
   width = 800,
   height = 700
 )
 
 pheatmap(
-  sample_dist_matrix,
+  sample_cor,
   annotation_col = annotation_col,
   annotation_row = annotation_col,
-  main = "Sample distance heatmap"
+  clustering_distance_rows = as.dist(1 - sample_cor),
+  clustering_distance_cols = as.dist(1 - sample_cor),
+  main = "Sample similarity heatmap"
 )
 
 dev.off()
 ```
 
 <p align="center">
-  <img src="../assets/bulkRNAseq_sample_distance_heatmap.png" alt="Sample distance heatmap" width="800">
+  <img src="../assets/bulkRNAseq_sample_similarity_heatmap.png" alt="Sample similarity heatmap" width="800">
 </p>
 
 ### How to interpret the heatmap
 
 Both the rows and columns represent the **samples**.
 
-The heatmap shows the calculated distance between each pair of samples:
+The values in the heatmap represent the **Pearson correlation** between the overall expression profiles of two samples.
 
-- **smaller distance** = more similar overall expression profiles
-- **larger distance** = more different expression profiles
+- **correlation close to 1** = very similar expression profiles
+- **lower correlation** = less similar expression profiles
+- a sample compared with itself always has a correlation of **1**, representing maximum similarity
 
-The clustering of the rows and columns helps show which samples have the most similar expression patterns.
+The clustering helps show which samples have the most similar gene-expression patterns.
 
 Compare the heatmap with the PCA plot from the previous section.
 
 Ask:
 
+- Do samples from the same condition tend to show high similarity?
 - Do samples from the same condition tend to cluster together?
 - Does the heatmap support the pattern seen in the PCA plot?
-- Is there a sample that appears different from the other samples in its group?
+- Is there a sample that appears less similar to the other samples in its group?
 
-**Important:** The sample distance heatmap is an exploratory quality-control tool. It can help identify unusual sample relationships, but a sample should not be excluded based on this plot alone.
-
+**Important:** The sample similarity heatmap is an exploratory quality-control tool. It can help identify unusual sample relationships, but a sample should not be excluded based on this plot alone.
 
 ---
 
