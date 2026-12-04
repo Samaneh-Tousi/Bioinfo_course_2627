@@ -546,31 +546,78 @@ Meets the chosen statistical and effect-size criteria?
 
 ---
 
-# 1. Install Required Packages
+# 1. Open Your R Project and Prepare the Files
 
-Open RStudio and create a new R script for the steps below. At each step, copy the provided R code into your script and run it section by section. After running each part, observe what changes in the RStudio environment, including any new objects that appear in the Environment pane, messages or results shown in the Console, and plots generated in the Plots pane. Try to understand what each block of code is doing and how its output contributes to the next step of the analysis.
+Before starting the Bulk RNA-seq analysis, open the R project that you already created during the previous preparation steps:
 
-You only need to install packages **once**.
+```text
+Bulkseq_DEA
+```
 
-After installation, you only need to load them using `library()`.
+For this analysis, you need two files that have already been shared with you on **Blackboard**:
 
-Repeatedly reinstalling packages is unnecessary and may cause problems.
+```text
+Bulk_RNAseq_DESeq2_Workflow.R
+featureCounts_counts_matrix.tsv
+```
+
+Download both files from Blackboard and save them directly inside your `Bulkseq_DEA` project folder.
+
+Your project folder should initially look approximately like this:
+
+```text
+Bulkseq_DEA/
+├── Bulk_RNAseq_DESeq2_Workflow.R
+└── featureCounts_counts_matrix.tsv
+```
+
+Then open the provided R script in RStudio.
+
+> **How to work through this tutorial**
+>
+> Do not simply run the complete R script from beginning to end.
+>
+> For each section:
+>
+> 1. Read the corresponding explanation in this tutorial.
+> 2. Make sure you understand what the step is doing and why it is needed.
+> 3. Find the corresponding section in the provided R script.
+> 4. Select the relevant R code and run it.
+> 5. Inspect the output in the **Console**, **Environment**, **Plots pane**, or generated output folders.
+> 6. Then continue to the next section of the tutorial.
+>
+> Additional guidance about how to use the R script has already been communicated to you in the **Blackboard announcement**.
+
+Lines in the R script that start with `#` are **comments and explanations**. They are there to guide you and are not commands that R needs to execute.
+
+To run selected code in RStudio, you can:
+
+- select the relevant lines and click **Run**, or
+- press **Ctrl + Enter**
+
+Some analysis steps may take longer than others. Allow the current command to finish before starting the next step.
+
+---
+
+# 2. Install and Load the Required Packages
+
+The provided R script first checks whether the required R packages are already installed.
+
+You normally need to install packages **only once** on your computer. If a package is already installed, the script will not install it again.
+
+Run the package-installation section of the provided R script:
 
 ```r
 # ============================================================
-# Install CRAN packages only if missing
+# Install required packages (only if missing)
 # ============================================================
 
 cran_packages <- c(
-  "tidyverse",
   "readr",
   "dplyr",
   "ggplot2",
   "ggrepel",
-  "pheatmap",
-  "RColorBrewer",
-  "tibble",
-  "enrichR"
+  "pheatmap"
 )
 
 for (pkg in cran_packages) {
@@ -579,27 +626,16 @@ for (pkg in cran_packages) {
   }
 }
 
-
-# ============================================================
-# Install Bioconductor packages only if missing
-# ============================================================
-
 if (!requireNamespace("BiocManager", quietly = TRUE)) {
   install.packages("BiocManager")
 }
 
 bioc_packages <- c(
   "DESeq2",
-  "edgeR",
-  "limma",
-  "biomaRt",
   "AnnotationDbi",
   "org.Hs.eg.db",
   "clusterProfiler",
-  "enrichplot",
-  "msigdbr",
-  "pathview",
-  "KEGGREST"
+  "enrichplot"
 )
 
 for (pkg in bioc_packages) {
@@ -609,73 +645,160 @@ for (pkg in bioc_packages) {
 }
 ```
 
----
+Package installation may take some time, especially when Bioconductor packages are installed for the first time.
 
-# 2. Load Packages
+Wait until R has finished before continuing.
+
+After the packages are installed, run the next section to load the packages required for the analysis:
 
 ```r
 # ============================================================
-# Load libraries
+# Load required libraries
 # ============================================================
 
-library(tidyverse)
 library(readr)
 library(dplyr)
 library(ggplot2)
-library(ggrepel)
-library(tibble)
-
 library(DESeq2)
-library(edgeR)
-library(limma)
-library(biomaRt)
-library(AnnotationDbi)
 library(org.Hs.eg.db)
-
-library(clusterProfiler)
-library(enrichplot)
-library(msigdbr)
-library(enrichR)
-library(pathview)
-library(KEGGREST)
 library(pheatmap)
-library(RColorBrewer)
 ```
+
+> **Important:** You do not need to reinstall the packages every time you open RStudio. Normally, you only need to load them again using `library()`.
 
 ---
 
-# 3. Define File Paths
+# 3. Define Your Project Folder and File Paths
 
-## Download the input count matrix
+The R script needs to know where your `Bulkseq_DEA` project folder is located on your computer.
 
-Before starting the analysis, download the **featureCounts gene-level count matrix** using the link below:
+You only need to change **one line** in the provided R script:
 
-[Download `featureCounts_counts_matrix.tsv`](https://github.com/Samaneh-Tousi/Bioinfo_course_2627/blob/main/assets/featureCounts_counts_matrix.tsv)
+```r
+project_dir <- "C:/REPLACE/WITH/YOUR/OWN/FOLDER"
+```
 
-On the GitHub page, click the **Download raw file** icon at the top right to save the file to your computer. Save it in a location that you can easily find when you import it into RStudio.
+Replace this path with the location of your own `Bulkseq_DEA` project folder.
 
-The file you need is:
+For example:
 
+```r
+project_dir <- "C:/Users/YourName/Desktop/Bulkseq_DEA"
+```
 
-**featureCounts_counts_matrix.tsv**
+### Important for Windows users
 
+When you copy a folder address from Windows File Explorer, it usually contains backslashes:
+
+```text
+C:\Users\YourName\Desktop\Bulkseq_DEA
+```
+
+In R, replace every backslash:
+
+```text
+\
+```
+
+with a forward slash:
+
+```text
+/
+```
+
+so that the path becomes:
+
+```text
+C:/Users/YourName/Desktop/Bulkseq_DEA
+```
+
+Then place the corrected path between quotation marks in the R script.
+
+The script will use this project folder to locate the input count matrix:
+
+```text
+featureCounts_counts_matrix.tsv
+```
+
+and it will automatically create two additional folders:
+
+```text
+assets/
+bulkRNAseq_results/
+```
+
+The relevant section of the R script is:
 
 ```r
 # ============================================================
-# Define local paths
+# Define your local project folder
 # ============================================================
 
-assets_dir <- "your preferred path on your local computer"
+project_dir <- "C:/REPLACE/WITH/YOUR/OWN/FOLDER"
 
-counts_path <- file.path(assets_dir, "featureCounts_counts_matrix.tsv")
+# Input count matrix
+counts_path <- file.path(
+  project_dir,
+  "featureCounts_counts_matrix.tsv"
+)
 
-out_dir <- file.path(assets_dir, "bulkRNAseq_results")
+# Folder for generated plots
+assets_dir <- file.path(
+  project_dir,
+  "assets"
+)
 
-dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+# Folder for result tables
+out_dir <- file.path(
+  project_dir,
+  "bulkRNAseq_results"
+)
+
+dir.create(
+  assets_dir,
+  showWarnings = FALSE,
+  recursive = TRUE
+)
+
+dir.create(
+  out_dir,
+  showWarnings = FALSE,
+  recursive = TRUE
+)
+
+# Check that the input file exists
+if (!file.exists(counts_path)) {
+  stop(
+    paste0(
+      "The count matrix was not found:\n",
+      counts_path,
+      "\n\nCheck project_dir and make sure ",
+      "'featureCounts_counts_matrix.tsv' is saved there."
+    )
+  )
+}
 
 counts_path
+assets_dir
 out_dir
 ```
+
+After running this section, your project folder will look approximately like this:
+
+```text
+Bulkseq_DEA/
+├── Bulk_RNAseq_DESeq2_Workflow.R
+├── featureCounts_counts_matrix.tsv
+├── assets/
+└── bulkRNAseq_results/
+```
+
+The `assets` folder will contain the plots generated during the analysis.
+
+The `bulkRNAseq_results` folder will contain the result tables generated during the analysis.
+
+**Important:** Continue working through the tutorial step by step. Read each section first, understand what is being done, and then run the corresponding section of the provided R script.
+
 
 ---
 
