@@ -985,11 +985,18 @@ bulkRNAseq_library_sizes.png
 ![Library size per sample](../assets/Library_size_per_sample.png)
 ---
 
-# 9. DESeq2 Differential Expression Analysis
+## 9. Create the DESeq2 Dataset
+
+Now we have the two main inputs required by DESeq2:
+
+- `cts` = the **raw gene count matrix**
+- `coldata` = the **sample metadata**
+
+We can combine them into a **DESeq2 dataset**.
 
 ```r
 # ============================================================
-# Build DESeq2 object
+# Create DESeq2 dataset
 # ============================================================
 
 dds <- DESeqDataSetFromMatrix(
@@ -1000,6 +1007,37 @@ dds <- DESeqDataSetFromMatrix(
 
 dds
 ```
+
+### What is happening here?
+
+The function `DESeqDataSetFromMatrix()` creates a DESeq2 object containing the count data, sample information, and experimental design.
+
+The three main arguments are:
+
+- `countData = cts` → the **raw gene counts**
+- `colData = coldata` → the **sample metadata**
+- `design = ~ condition` → tells DESeq2 that we want to study differences related to the experimental **condition**
+
+Because we previously set **Control** as the reference level, the analysis will evaluate expression changes in **MS compared with Control**.
+
+> **Important:** DESeq2 expects **raw, unnormalized counts** as input. Do not manually normalize the count matrix before creating the DESeq2 dataset.
+
+You can check the dimensions of the new DESeq2 object:
+
+```r
+dim(dds)
+```
+
+For this dataset, you should obtain:
+
+```text
+78691     6
+```
+
+This represents **78,691 genes** across **6 samples**.
+
+At this point, we have created the DESeq2 dataset, but the differential expression analysis has **not yet been run**. This will be done in the next step.
+
 
 ---
 
