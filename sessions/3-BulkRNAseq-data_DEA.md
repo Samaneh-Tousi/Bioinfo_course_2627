@@ -911,11 +911,21 @@ This confirms that each column of the count matrix corresponds to the correct ro
 
 ---
 
-# 8. Library Size Quality Control
+## 8. Check Library Sizes
+
+Before starting differential expression analysis, it is useful to compare the total number of gene-assigned reads across the samples.
+
+Here, the **library size** is calculated as the sum of all raw gene counts in each sample:
+
+```r
+colSums(cts)
+```
+
+Samples do not need to have exactly the same library size. However, a sample with a very low or unusually high number of counts compared with the others may need further investigation.
 
 ```r
 # ============================================================
-# Library size QC
+# Library size quality control
 # ============================================================
 
 library_sizes <- data.frame(
@@ -924,18 +934,39 @@ library_sizes <- data.frame(
   condition = coldata$condition
 )
 
-p_library <- ggplot(library_sizes, aes(x = sample, y = library_size, fill = condition)) +
+p_library <- ggplot(
+  library_sizes,
+  aes(x = sample, y = library_size, fill = condition)
+) +
   geom_col() +
   theme_minimal(base_size = 12) +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  ) +
   labs(
     title = "Library size per sample",
     x = "Sample",
-    y = "Total assigned counts"
+    y = "Total gene-assigned counts"
   )
 
 p_library
+```
 
+### What should you look for?
+
+The height of each bar represents the total number of reads assigned to genes in that sample.
+
+Compare the six samples and ask:
+
+- Are the library sizes reasonably similar?
+- Does one sample have much fewer counts than the others?
+- Are there any samples that look unusual?
+
+> **Important:** Different library sizes are normal in RNA-seq experiments. Do **not** manually divide or modify the raw counts at this stage. DESeq2 will perform normalization later in the analysis.
+
+### Save the plot
+
+```r
 ggsave(
   file.path(assets_dir, "bulkRNAseq_library_sizes.png"),
   p_library,
@@ -945,6 +976,11 @@ ggsave(
 )
 ```
 
+The plot will be saved as:
+
+```text
+bulkRNAseq_library_sizes.png
+```
 ---
 
 # 9. DESeq2 Differential Expression Analysis
