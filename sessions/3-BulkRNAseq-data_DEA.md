@@ -1465,11 +1465,9 @@ Ask:
 
 ---
 
-# 17. Extract DESeq2 Results
+## 17. Extract the DESeq2 Results
 
-The contrast `c("condition", "MS", "Control")` defines MS relative to Control: positive log2 fold changes indicate higher expression in MS, and negative values indicate lower expression in MS.
-
-The two non-default options below are retained for this course example. `cooksCutoff = FALSE` disables Cook’s-distance-based filtering of results, and `independentFiltering = FALSE` disables automatic independent filtering of low-information genes. These settings are not general recommendations: in a new analysis, normally start with the defaults and investigate outliers before disabling safeguards. See the [DESeq2 vignette](https://bioconductor.org/packages/release/bioc/vignettes/DESeq2/inst/doc/DESeq2.html).
+After running `DESeq()`, we can extract the differential expression results for **MS compared with Control**.
 
 ```r
 # ============================================================
@@ -1479,18 +1477,72 @@ The two non-default options below are retained for this course example. `cooksCu
 res <- results(
   dds,
   contrast = c("condition", "MS", "Control"),
-  cooksCutoff = FALSE,
-  independentFiltering = FALSE
+  alpha = 0.05
 )
 
 summary(res)
+```
 
+The contrast:
+
+```r
+c("condition", "MS", "Control")
+```
+
+means that we are comparing:
+
+```text
+MS / Control
+```
+
+Therefore:
+
+- **positive log2FC** = higher expression in MS
+- **negative log2FC** = lower expression in MS compared with Control
+
+The `alpha = 0.05` setting tells DESeq2 that our adjusted p-value significance threshold is **0.05**.
+
+### Inspect the results
+
+The `summary()` function gives an overview of the differential expression results:
+
+```r
+summary(res)
+```
+
+It reports, among other things, how many genes have:
+
+- significantly higher expression in MS
+- significantly lower expression in MS
+- low counts
+- unusually large Cook's distances
+
+DESeq2 automatically performs **independent filtering** to remove genes with very little information from multiple-testing correction. It also checks for genes strongly affected by count outliers using **Cook's distance**.
+
+These default safeguards are useful and should normally be kept.
+
+### Convert the results to a data frame
+
+```r
 res_tbl <- as.data.frame(res)
 
+# Add the Ensembl gene IDs as a separate column
 res_tbl$gene_id <- rownames(res_tbl)
 
+# Inspect the first rows
 head(res_tbl)
 ```
+
+The results table contains several important columns:
+
+- `baseMean` = average normalized expression across samples
+- `log2FoldChange` = expression change in MS relative to Control
+- `lfcSE` = standard error of the log2 fold change
+- `stat` = statistical test statistic
+- `pvalue` = raw p-value
+- `padj` = p-value adjusted for multiple testing
+
+**Important:** Some genes may have `NA` for `padj`. This can occur when DESeq2 determines that a gene has too little information for reliable statistical testing or is affected by an extreme count outlier. Do not automatically treat `NA` as a significant or non-significant value.
 
 ---
 
