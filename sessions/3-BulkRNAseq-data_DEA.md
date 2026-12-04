@@ -1250,7 +1250,7 @@ png(
   height = 600
 )
 
-plotMA(
+DESeq2::plotMA(
   dds,
   alpha = 0.05,
   ylim = c(-10, 10),
