@@ -1546,109 +1546,138 @@ The results table contains several important columns:
 
 ---
 
-# 18. Shrink Log2 Fold Changes
+## 18. Annotate the Genes
 
-Fold-change shrinkage stabilizes noisy effect-size estimates, especially for genes with low counts or high uncertainty. The workflow below uses the `normal` shrinkage method retained from the original course example. The p-values and adjusted p-values come from the original statistical test; the shrunken log2 fold changes are used for interpretation and effect-size filtering in the following sections.
+The DESeq2 results currently identify genes using **Ensembl gene IDs**, for example:
 
-```r
-# ============================================================
-# Shrink log2 fold changes
-# ============================================================
-
-res_shrunk <- lfcShrink(
-  dds,
-  contrast = c("condition", "MS", "Control"),
-  res = res,
-  type = "normal"
-)
-
-res_shrunk_tbl <- as.data.frame(res_shrunk)
-
-res_shrunk_tbl$gene_id <- rownames(res_shrunk_tbl)
-
-head(res_shrunk_tbl)
+```text
+ENSG00000141510
 ```
 
----
+These identifiers are useful for computational analysis, but gene symbols such as `TP53` are easier to recognize and interpret.
 
-# 19. Gene Annotation
+We will therefore add:
 
-DESeq2 results often contain Ensembl IDs such as:
+- the **gene symbol**
+- the **Entrez Gene ID**
+
+Some Ensembl IDs may contain a version suffix, for example:
 
 ```text
 ENSG00000141510.12
 ```
 
-These IDs are accurate but not easy to interpret.
-
-We remove the version suffix and map Ensembl IDs to:
-
-- gene symbols
-- Entrez IDs
+Before annotation, we remove this suffix so that the ID can be matched correctly.
 
 ```r
 # ============================================================
-# Annotate genes with org.Hs.eg.db
+# Annotate genes
 # ============================================================
 
-res_shrunk_tbl$ensembl_gene_id <- gsub("\\..*", "", res_shrunk_tbl$gene_id)
+# Remove Ensembl version numbers, if present
+res_tbl$ensembl_gene_id <- gsub(
+  "\\..*",
+  "",
+  res_tbl$gene_id
+)
 
-res_shrunk_tbl$external_gene_name <- mapIds(
+# Add gene symbols
+res_tbl$gene_symbol <- AnnotationDbi::mapIds(
   org.Hs.eg.db,
-  keys = res_shrunk_tbl$ensembl_gene_id,
+  keys = res_tbl$ensembl_gene_id,
   keytype = "ENSEMBL",
   column = "SYMBOL",
   multiVals = "first"
 )
 
-res_shrunk_tbl$ENTREZID <- mapIds(
+# Add Entrez Gene IDs
+res_tbl$ENTREZID <- AnnotationDbi::mapIds(
   org.Hs.eg.db,
-  keys = res_shrunk_tbl$ensembl_gene_id,
+  keys = res_tbl$ensembl_gene_id,
   keytype = "ENSEMBL",
   column = "ENTREZID",
   multiVals = "first"
 )
 
-res_annot <- res_shrunk_tbl %>%
+# Sort the results by adjusted p-value
+res_annot <- res_tbl %>%
   arrange(padj)
 
+# Inspect the annotated results
 head(res_annot)
+```
 
+### What is happening here?
+
+`gsub()` removes the version number from an Ensembl ID if one is present.
+
+For example:
+
+```text
+ENSG00000141510.12
+        ↓
+ENSG00000141510
+```
+
+`mapIds()` then uses the human annotation database `org.Hs.eg.db` to match the Ensembl IDs with gene symbols and Entrez Gene IDs.
+
+> **Note:** Not every Ensembl ID will necessarily have a matching gene symbol or Entrez ID. In these cases, the annotation may appear as `NA`.
+
+### Save the annotated results
+
+```r
 write_tsv(
   res_annot,
   file.path(out_dir, "deseq2_results_annotated.tsv")
 )
 ```
 
+This creates an annotated DESeq2 results table that can be used in the next steps of the analysis.
+
 ---
 
-# 20. Identify Differentially Expressed Genes
+## 19. Identify Differentially Expressed Genes
 
-A gene is statistically differentially expressed when there is sufficient evidence against the null hypothesis of no expression difference, according to the chosen statistical criterion. For the **selected DEG list in this tutorial**, we consider:
+Now we can select the genes that meet our criteria for **differential expression**.
 
-1. The magnitude of the estimated expression change (an analysis-specific effect-size threshold)
-2. Variability across biological replicates, which is accounted for by the statistical model
-3. Statistical significance after multiple-testing correction
-
-In this tutorial, we use:
+For this tutorial, a gene will be included in the DEG list when it meets **both** of the following criteria:
 
 ```text
 padj < 0.05
-absolute log2FC > 0.5
+|log2FC| > 0.5
 ```
 
-**Choosing thresholds for differentially expressed genes:**
+These two criteria provide different information:
 
-The thresholds used to select differentially expressed genes depend on the biological question and the purpose of the analysis.
+- `padj < 0.05` indicates that the expression difference is statistically significant after correcting for multiple testing.
+- `|log2FC| > 0.5` ensures that the estimated expression change is large enough to meet the effect-size threshold chosen for this analysis.
 
-For example, we may use an adjusted p-value < 0.05 together with an absolute log2 fold change > 0.5 in one analysis, or a more stringent absolute log2 fold change ≥ 1 in another analysis.
+### Understanding the log2 fold-change threshold
 
-An absolute log2 fold change of 1 corresponds to an expression ratio of 2 (twice the reference level) or 0.5 (half the reference level).
+A log2 fold change can be converted to an ordinary fold change using:
 
-Always apply the thresholds specified for the particular analysis or exercise. A gene may have a statistically significant adjusted p-value but still not meet the selected fold-change threshold.
+```text
+Fold change = 2^(log2FC)
+```
 
-For example, a gene with `padj = 0.01` and `log2FC = +0.75` meets the tutorial criteria but does not meet a criterion of `|log2FC| ≥ 1`. The effect-size filter is applied to an estimated log2 fold change; it is not itself a formal statistical test that the true effect exceeds the chosen threshold.
+For example:
 
+```text
+log2FC = +0.5  → approximately 1.41-fold higher expression
+log2FC = +1    → 2-fold higher expression
+
+log2FC = -0.5  → approximately 0.71-fold expression
+log2FC = -1    → 0.5-fold expression
+```
+
+Because we are comparing **MS with Control**:
+
+- positive log2FC = higher expression in **MS**
+- negative log2FC = lower expression in **MS**
+
+> **Important:** A gene can have a statistically significant adjusted p-value but still not meet the selected log2 fold-change threshold. To be included in our DEG list, the gene must meet **both criteria**.
+
+### Define the DEG thresholds
 
 ```r
 # ============================================================
@@ -1665,45 +1694,108 @@ DEGs <- res_annot %>%
     abs(log2FoldChange) > lfc_thr
   ) %>%
   arrange(padj)
+```
 
+### Check how many DEGs were identified
+
+```r
 nrow(DEGs)
+```
 
+You can also inspect the first genes in the DEG table:
+
+```r
+head(DEGs)
+```
+
+### Save the DEG table
+
+```r
 write_tsv(
   DEGs,
   file.path(
     out_dir,
-    sprintf("DEGs_MS_vs_Control_padj%.2f_LFC%.2f.tsv", padj_thr, lfc_thr)
+    sprintf(
+      "DEGs_MS_vs_Control_padj%.2f_LFC%.2f.tsv",
+      padj_thr,
+      lfc_thr
+    )
   )
 )
 ```
 
+This file contains the genes that meet both the adjusted p-value and log2 fold-change criteria used in this tutorial.
+
+**Note:** DEG thresholds are analysis-specific. Another study may use different criteria, such as `padj < 0.05` and `|log2FC| >= 1`. Always use the thresholds specified for the particular analysis or biological question.
+
+
 ---
 
-# 21. p-value, Adjusted p-value, and FDR
+## 19. p-value, Adjusted p-value, and FDR
 
-In differential expression analysis (DEA), a **p-value** represents the probability of observing a test statistic at least as extreme as the one obtained, assuming that the null hypothesis of no differential expression is true.
+In differential expression analysis, thousands of genes are tested at the same time.
 
-However, RNA-seq analysis involves statistical testing of thousands of genes simultaneously. Therefore, some genes may appear statistically significant simply by chance.
+For each gene, DESeq2 calculates a **p-value** that indicates how compatible the observed expression difference is with the null hypothesis of **no differential expression**.
 
-To address this multiple-testing problem, we commonly apply the **Benjamini-Hochberg** procedure to control the **False Discovery Rate (FDR)**.
+A small p-value provides evidence against the null hypothesis.
 
-The **adjusted p-value**, also called **padj**, is the p-value adjusted for multiple testing. In DESeq2, the default adjustment method is Benjamini-Hochberg. A p-value (raw or adjusted) is not the probability that the null hypothesis is true.
+However, when thousands of genes are tested simultaneously, some genes may have small p-values simply by chance. Therefore, we need to correct for **multiple testing**.
 
-An adjusted p-value threshold of 0.05 aims to control the expected proportion of false discoveries among the genes declared statistically significant at 5%, under the assumptions of the procedure.
+### Adjusted p-value
 
-Statistical significance should also be considered together with the magnitude of the expression change.
+DESeq2 uses the **Benjamini-Hochberg** method by default to adjust p-values for multiple testing.
 
-In practice, we usually use:
+The adjusted p-value is reported in the results table as:
+
+```text
+padj
+```
+
+In this tutorial, we use:
 
 ```text
 padj < 0.05
 ```
 
-Under the assumptions of the Benjamini-Hochberg procedure, this targets an expected false-discovery proportion of at most 5% among the rejected hypotheses. It does not guarantee that exactly 5% of the significant genes in a particular dataset are false discoveries, or that each significant gene has a 5% probability of being a false discovery. Additional filtering by an estimated fold-change threshold is an analytical selection step and does not by itself establish the same FDR guarantee for that subset.
+as our statistical significance criterion.
+
+This threshold aims to control the **False Discovery Rate (FDR)** at 5%.
+
+In simple terms, FDR controls the expected proportion of false-positive findings among the genes that are declared statistically significant.
+
+### p-value vs adjusted p-value
+
+For example:
+
+```text
+Gene A: p-value = 0.001, padj = 0.02
+Gene B: p-value = 0.01,  padj = 0.15
+```
+
+Gene A meets our significance criterion because:
+
+```text
+padj < 0.05
+```
+
+Gene B does not, even though its original p-value is below 0.05.
+
+> **Important:** In RNA-seq analysis, use the **adjusted p-value (`padj`)**, rather than the raw p-value alone, when deciding whether a gene is statistically significant.
+
+Also remember that statistical significance does not tell us how large the expression change is. Therefore, in the next step we will consider both:
+
+```text
+adjusted p-value
++
+log2 fold change
+```
+
+when selecting differentially expressed genes.
+
 
 ---
 
-## Question
+## Self-check Question
 
 A gene has:
 
@@ -1712,17 +1804,45 @@ p-value = 0.002
 padj = 0.10
 ```
 
-What does this tell you?
+Is this gene statistically significant in our RNA-seq analysis?
 
-A good answer would be:
+### Answer
 
-> The gene looked significant before correction, but after correcting for thousands of tests, it is not significant at padj < 0.05. The difference occurs because the raw p-value does not account for multiple testing, while padj does.
+No.
+
+Although the raw p-value is small (`p = 0.002`), the adjusted p-value is:
+
+```text
+padj = 0.10
+```
+
+This is higher than our significance threshold:
+
+```text
+padj < 0.05
+```
+
+Therefore, this gene is **not statistically significant after correction for multiple testing**.
+
+> The raw p-value does not account for the fact that thousands of genes are tested at the same time. The adjusted p-value does, which is why we use `padj` when deciding whether a gene is statistically significant.
 
 ---
 
-# 22. Volcano Plot
+## 21. Volcano Plot
 
-A volcano plot combines effect size (log2 fold change on the x-axis) with statistical evidence (−log10 of the adjusted p-value on the y-axis). The dashed lines indicate the thresholds defined in Section 20. Red points are selected upregulated genes, blue points are selected downregulated genes, and grey points do not meet both criteria.
+A **volcano plot** combines two important pieces of information from the differential expression analysis:
+
+- **x-axis** = log2 fold change, showing the direction and magnitude of the expression change
+- **y-axis** = `-log10(padj)`, showing the strength of the statistical evidence
+
+Genes that are both statistically significant and have a sufficiently large expression change appear toward the upper left or upper right of the plot.
+
+The thresholds used here are the same thresholds defined when selecting DEGs:
+
+```text
+padj < 0.05
+|log2FC| > 0.5
+```
 
 ```r
 # ============================================================
@@ -1731,28 +1851,25 @@ A volcano plot combines effect size (log2 fold change on the x-axis) with statis
 
 df <- res_annot
 
-if (!"external_gene_name" %in% names(df)) {
-  df$external_gene_name <- NA_character_
-}
-
-df$status <- "NotSig"
-
-df$status[
+# Classify genes according to the DEG criteria
+df$status <- case_when(
   !is.na(df$padj) &
     df$padj < padj_thr &
-    df$log2FoldChange > lfc_thr
-] <- "Up"
+    df$log2FoldChange > lfc_thr ~ "Up",
 
-df$status[
   !is.na(df$padj) &
     df$padj < padj_thr &
-    df$log2FoldChange < -lfc_thr
-] <- "Down"
+    df$log2FoldChange < -lfc_thr ~ "Down",
 
-df$mlog10padj <- -log10(df$padj)
+  TRUE ~ "Not significant"
+)
 
-df$mlog10padj[!is.finite(df$mlog10padj)] <- NA
+# Calculate -log10 adjusted p-value
+df$mlog10padj <- -log10(
+  pmax(df$padj, .Machine$double.xmin)
+)
 
+# Select significant genes
 sig <- df %>%
   filter(
     !is.na(padj),
@@ -1760,37 +1877,61 @@ sig <- df %>%
     abs(log2FoldChange) > lfc_thr
   )
 
+# Select the top 10 significant genes for labeling
 top10 <- sig %>%
+  filter(!is.na(gene_symbol)) %>%
   arrange(padj, desc(abs(log2FoldChange))) %>%
   slice_head(n = 10)
 
-p_volcano <- ggplot(df, aes(x = log2FoldChange, y = mlog10padj, color = status)) +
-  geom_point(size = 1.3, alpha = 0.8, na.rm = TRUE) +
-  geom_vline(xintercept = c(-lfc_thr, lfc_thr), linetype = "dashed") +
-  geom_hline(yintercept = -log10(padj_thr), linetype = "dashed") +
+# Create the volcano plot
+p_volcano <- ggplot(
+  df,
+  aes(
+    x = log2FoldChange,
+    y = mlog10padj,
+    color = status
+  )
+) +
+  geom_point(
+    size = 1.3,
+    alpha = 0.8,
+    na.rm = TRUE
+  ) +
+  geom_vline(
+    xintercept = c(-lfc_thr, lfc_thr),
+    linetype = "dashed"
+  ) +
+  geom_hline(
+    yintercept = -log10(padj_thr),
+    linetype = "dashed"
+  ) +
   ggrepel::geom_text_repel(
     data = top10,
-    aes(label = external_gene_name),
+    aes(label = gene_symbol),
     size = 3,
     max.overlaps = 20
   ) +
   scale_color_manual(
     values = c(
-      NotSig = "grey70",
-      Up = "red",
-      Down = "blue"
+      "Not significant" = "grey70",
+      "Up" = "red",
+      "Down" = "blue"
     )
   ) +
   labs(
+    title = "MS vs Control — Volcano Plot",
     x = "log2 fold change",
     y = expression(-log[10]("adjusted p-value")),
-    color = "Status",
-    title = "MS vs Control — Volcano Plot"
+    color = "Status"
   ) +
   theme_minimal(base_size = 12)
 
 p_volcano
+```
 
+### Save the plot
+
+```r
 ggsave(
   file.path(assets_dir, "DEGs_Volcano.png"),
   p_volcano,
@@ -1801,90 +1942,311 @@ ggsave(
 ```
 
 <p align="center">
-  <img src="../assets/DEGs_Volcano.png" alt="DEGs_Volcano" width="900">
+  <img src="../assets/DEGs_Volcano.png" alt="Volcano plot of MS versus Control" width="900">
 </p>
+
+### How to interpret the volcano plot
+
+Each point represents one gene.
+
+- **Red points** = significantly upregulated genes in MS
+- **Blue points** = significantly downregulated genes in MS
+- **Grey points** = genes that do not meet both DEG criteria
+
+Because the comparison is **MS versus Control**:
+
+- genes on the **right side** have positive log2FC and higher expression in MS
+- genes on the **left side** have negative log2FC and lower expression in MS
+- genes higher on the plot have smaller adjusted p-values and therefore stronger statistical evidence
+
+The dashed vertical lines represent the selected log2 fold-change threshold:
+
+```text
+log2FC = -0.5 and +0.5
+```
+
+The dashed horizontal line represents:
+
+```text
+padj = 0.05
+```
+
+Therefore, the selected DEGs are mainly found:
+
+- **above the horizontal dashed line**, and
+- **outside the two vertical dashed lines**
+
+**Important:** A gene must meet both the adjusted p-value and log2 fold-change criteria to be classified as a DEG in this tutorial.
 
 ---
 
 # 23. What log2 Fold Change Means
 
-| log2FC | Meaning | Fold change |
-|---|---|---|
-| +1 | Upregulated | 2.00 — twice the reference level |
-| +2 | Upregulated | 4.00 — four times the reference level |
-| -1 | Downregulated | 0.50 — half the reference level (50% lower) |
-| -2 | Downregulated | 0.25 — one quarter of the reference level (75% lower) |
-| 0 | No estimated change | 1.00 — same expression level |
+The **log2 fold change (log2FC)** describes the direction and magnitude of the expression difference between two conditions.
 
-A gene is included in our **selected DEG list** if it meets the statistical and effect-size criteria in Section 20. Variability across replicates is accounted for by the model. The sign of log2FC tells us the direction of change, but does not establish statistical significance by itself. In this tutorial, the reference condition is Control.
+In this tutorial, we compare:
+
+```text
+MS vs Control
+```
+
+Because **Control is the reference condition**:
+
+- **positive log2FC** = higher expression in MS
+- **negative log2FC** = lower expression in MS
+- **log2FC = 0** = no estimated expression difference
+
+> **Important:** The sign and size of the log2FC describe the estimated expression change. They do **not** tell us whether the change is statistically significant. For that, we also need the adjusted p-value (`padj`).
+
+### Convert log2FC to fold change
+
+To convert a log2 fold change into an ordinary fold change, use:
+
+```text
+Fold change = 2^(log2FC)
+```
+
+For MS vs Control, this fold change represents the estimated expression ratio:
+
+```text
+MS / Control
+```
+
+| log2FC | Fold change | Interpretation |
+|---:|---:|---|
+| +2.0 | 4.00 | Expression in MS is 4 times the Control level |
+| +1.5 | 2.83 | Expression in MS is about 2.83 times the Control level |
+| +1.0 | 2.00 | Expression in MS is twice the Control level |
+| +0.5 | 1.41 | Expression in MS is about 41% higher |
+| 0 | 1.00 | No estimated expression difference |
+| -0.5 | 0.71 | Expression in MS is about 29% lower |
+| -1.0 | 0.50 | Expression in MS is half the Control level |
+| -1.5 | 0.35 | Expression in MS is about 65% lower |
+| -2.0 | 0.25 | Expression in MS is 25% of the Control level |
+
+A negative log2FC does **not** mean that gene expression is negative. It means that expression is lower in MS compared with the Control reference group.
+
+### Calculate fold change in R
+
+For example:
+
+```r
+2^1.5
+```
+
+gives approximately:
+
+```text
+2.83
+```
+
+and:
+
+```r
+2^(-1.5)
+```
+
+gives approximately:
+
+```text
+0.35
+```
+
+### Interpret log2FC together with padj
+
+For this tutorial, a gene is included in our selected DEG list when it meets both criteria:
+
+```text
+padj < 0.05
+|log2FC| > 0.5
+```
+
+For example:
 
 | Gene | log2FC | padj | Interpretation |
 |---|---:|---:|---|
-| GeneA | +1.5 | 0.001 | Strongly upregulated in MS |
-| GeneB | -2.0 | 0.03 | Downregulated in MS |
-| GeneC | 0.2 | 0.8 | Does not meet the DEG criteria; insufficient evidence of differential expression |
+| GeneA | +1.5 | 0.001 | Significantly upregulated in MS |
+| GeneB | -2.0 | 0.03 | Significantly downregulated in MS |
+| GeneC | +0.2 | 0.80 | Does not meet the DEG criteria |
 
-### How to convert log2 fold change into fold change
+### Self-check
 
-The log2 fold change represents the estimated expression ratio between two conditions on a logarithmic scale. For MS vs Control, `log2FC = log2(expression in MS / expression in Control)` describes the model-estimated ratio, not simply the ratio of raw counts.
+A gene has a log2FC of `+1.8`, and another gene has a log2FC of `-1.3`.
 
-To convert a log2 fold change into the actual expression ratio, use:
-
-**Fold change = 2^(log2FC)**
-
-Fold change is the estimated expression ratio of the condition of interest to the reference condition. To express the change as a percentage, use `(fold change − 1) × 100`.
-
-| log2FC | Fold change | Interpretation |
-|---|---:|---|
-| +2.0 | 4.00 | Expression is four times as high |
-| +1.5 | 2.83 | Expression is approximately 2.83 times as high |
-| +0.5 | 1.41 | Expression is approximately 41% higher |
-| 0 | 1.00 | No change in expression |
-| -0.5 | 0.71 | Expression is approximately 29% lower |
-| -1.5 | 0.35 | Expression is approximately 65% lower |
-| -2.0 | 0.25 | Expression is 25% of the reference level |
-
-The conversion can also be performed in R:
-
-`2^1.5`
-
-`2^(-1.5)`
-
-A negative log2 fold change does not mean that gene expression is negative. It means that expression is lower in the condition being compared with the reference condition.
-
-**Self-check:** A gene has a log2FC of +1.8 and another gene has a log2FC of -1.3. Calculate their fold changes and explain what they mean biologically.
+Calculate their fold changes and explain what they mean biologically.
 
 <details>
 <summary>Check your answer</summary>
 
-- `2^1.8 ≈ 3.48`: estimated expression in MS is approximately 3.48 times the Control level.
-- `2^(-1.3) ≈ 0.41`: estimated expression in MS is approximately 41% of the Control level (about 59% lower).
+- `2^1.8 ≈ 3.48`  
+  Expression in MS is approximately **3.48 times** the Control level.
 
-These estimates indicate direction and magnitude; the adjusted p-values are still needed to assess statistical significance.
+- `2^(-1.3) ≈ 0.41`  
+  Expression in MS is approximately **41% of the Control level**, or about **59% lower**.
+
+Remember that these values describe the **direction and magnitude** of the expression change. The `padj` is still needed to determine whether the difference is statistically significant.
 
 </details>
 
-
 ---
+# 24. Heatmap of Top DEGs
 
-# 24. Heatmap of Most Variable Genes
+We can visualize the expression patterns of the **most statistically significant differentially expressed genes (DEGs)** across the samples.
+
+Here, we select up to the **top 50 DEGs**, ranked by adjusted p-value (`padj`), and display their VST-transformed expression values.
+
+> If fewer than 50 genes meet the DEG criteria, all available DEGs will be shown.
+
+```r
+# ============================================================
+# Heatmap of top 50 DEGs
+# ============================================================
+
+# Select up to the 50 most significant DEGs
+top_deg_ids <- DEGs %>%
+  filter(gene_id %in% rownames(vst_matrix)) %>%
+  arrange(padj) %>%
+  slice_head(n = 50) %>%
+  pull(gene_id)
+
+# Extract their VST-transformed expression values
+top_deg_matrix <- vst_matrix[top_deg_ids, ]
+
+# Scale expression values for each gene
+top_deg_matrix_scaled <- t(
+  scale(t(top_deg_matrix))
+)
+```
+
+### Add gene symbols as row labels
+
+The expression matrix is identified internally by Ensembl gene IDs. For easier interpretation, we will display the corresponding **gene symbols** on the heatmap.
+
+```r
+# Get gene symbols for the selected DEGs
+deg_labels <- DEGs %>%
+  filter(gene_id %in% top_deg_ids) %>%
+  dplyr::select(gene_id, gene_symbol)
+
+# Put the labels in the same order as the heatmap matrix
+deg_labels <- deg_labels[
+  match(top_deg_ids, deg_labels$gene_id),
+  ,
+  drop = FALSE
+]
+
+# Use the Ensembl ID if no gene symbol is available
+heatmap_labels <- ifelse(
+  is.na(deg_labels$gene_symbol) | deg_labels$gene_symbol == "",
+  deg_labels$gene_id,
+  deg_labels$gene_symbol
+)
+```
+
+### Create and save the heatmap
+
+```r
+png(
+  file.path(
+    assets_dir,
+    "bulkRNAseq_top50_DEGs_heatmap.png"
+  ),
+  width = 900,
+  height = 1000
+)
+
+pheatmap(
+  top_deg_matrix_scaled,
+  annotation_col = annotation_col,
+  labels_row = heatmap_labels,
+  show_rownames = TRUE,
+  fontsize_row = 7,
+  main = "Top 50 DEGs"
+)
+
+dev.off()
+```
+
+<p align="center">
+  <img src="../assets/bulkRNAseq_top50_DEGs_heatmap.png" alt="Heatmap of the top 50 DEGs" width="800">
+</p>
+
+### How to interpret the heatmap
+
+- **Rows** represent the selected DEGs.
+- **Columns** represent the samples.
+- The sample annotation indicates whether each sample belongs to the **MS** or **Control** group.
+- The colors represent the **relative expression of each gene across the samples**.
+
+Because each gene is scaled separately:
+
+- positive values indicate relatively higher expression for that gene
+- negative values indicate relatively lower expression for that gene
+- values around zero are close to that gene's average expression across the samples
+
+Look for genes that show a consistent expression difference between the MS and Control samples.
+
+Also examine whether samples from the same condition tend to show similar expression patterns.
+
+> **Important:** These genes were already selected as DEGs based on the chosen `padj` and `|log2FC|` criteria. The heatmap is used to visualize their expression patterns; it is not an additional statistical test.
+
+
+# 25. Heatmap of the 50 Most Variable Genes
+
+Another way to explore the RNA-seq data is to visualize the genes that vary the most across all six samples.
+
+Here, we select the **50 genes with the highest variance** in the VST-transformed expression data.
+
+Unlike the previous heatmap, these genes are selected based on **variability across samples**, not statistical significance.
 
 ```r
 # ============================================================
 # Heatmap of top 50 most variable genes
 # ============================================================
 
+# Calculate the variance of each gene across samples
 gene_variances <- apply(vst_matrix, 1, var)
 
-top_variable_genes <- head(names(sort(gene_variances, decreasing = TRUE)), 50)
+# Select the 50 genes with the highest variance
+top_variable_genes <- head(
+  names(sort(gene_variances, decreasing = TRUE)),
+  50
+)
 
+# Extract these genes from the VST matrix
 top_variable_matrix <- vst_matrix[top_variable_genes, ]
 
-top_variable_matrix_scaled <- t(scale(t(top_variable_matrix)))
+# Scale expression values for each gene
+top_variable_matrix_scaled <- t(
+  scale(t(top_variable_matrix))
+)
+```
 
-png(file.path(assets_dir, "bulkRNAseq_top50_variable_genes_heatmap.png"),
-    width = 900,
-    height = 1000)
+### Why do we scale the genes?
+
+Genes can have very different overall expression levels.
+
+Scaling each gene allows us to focus on its **relative expression pattern across the samples** rather than its absolute expression level.
+
+After scaling:
+
+- positive values indicate relatively higher expression for that gene
+- negative values indicate relatively lower expression for that gene
+- values around zero are close to that gene's average expression across the samples
+
+> **Important:** The colors in the heatmap represent relative expression within each gene. They do not represent raw read counts.
+
+### Create and save the heatmap
+
+```r
+png(
+  file.path(
+    assets_dir,
+    "bulkRNAseq_top50_variable_genes_heatmap.png"
+  ),
+  width = 900,
+  height = 1000
+)
 
 pheatmap(
   top_variable_matrix_scaled,
@@ -1895,94 +2257,105 @@ pheatmap(
 
 dev.off()
 ```
----
 
-# 25. Heatmap of Top DEGs
+<p align="center">
+  <img src="../assets/bulkRNAseq_top50_variable_genes_heatmap.png" alt="Heatmap of the top 50 most variable genes" width="800">
+</p>
 
-```r
-# ============================================================
-# Heatmap of top 50 DEGs
-# ============================================================
+### How to interpret the heatmap
 
-top_deg_ids <- DEGs %>%
-  filter(gene_id %in% rownames(vst_matrix)) %>%
-  arrange(padj) %>%
-  slice_head(n = 50) %>%
-  pull(gene_id)
+- **Rows** represent the 50 most variable genes.
+- **Columns** represent the samples.
+- The sample annotation indicates whether each sample belongs to the **MS** or **Control** group.
+- Samples with similar overall expression patterns may cluster together.
+- Genes with similar expression patterns may also cluster together.
 
-top_deg_matrix <- vst_matrix[top_deg_ids, ]
+Compare this heatmap with the **PCA plot**, **sample similarity heatmap**, and **top DEG heatmap**.
 
-top_deg_matrix_scaled <- t(scale(t(top_deg_matrix)))
+Ask:
 
-deg_labels <- DEGs %>%
-  filter(gene_id %in% top_deg_ids) %>%
-  dplyr::select(gene_id, external_gene_name)
+- Do samples from the same condition tend to cluster together?
+- Do the MS and Control samples show different expression patterns?
+- Is there a sample that behaves differently from the other samples in its group?
+- Are the patterns similar to those observed in the top DEG heatmap?
 
-deg_labels <- deg_labels[match(top_deg_ids, deg_labels$gene_id), , drop = FALSE]
+**Important:** The **most variable genes are not necessarily DEGs**. A gene can vary strongly across samples without showing a statistically significant difference between MS and Control. Variability and differential expression are different concepts.
 
-rownames(top_deg_matrix_scaled) <- ifelse(
-  is.na(deg_labels$external_gene_name) | deg_labels$external_gene_name == "",
-  deg_labels$gene_id,
-  deg_labels$external_gene_name
-)
-
-png(file.path(assets_dir, "bulkRNAseq_top50_DEGs_heatmap.png"),
-    width = 900,
-    height = 1000)
-
-pheatmap(
-  top_deg_matrix_scaled,
-  annotation_col = annotation_col,
-  show_rownames = TRUE,
-  fontsize_row = 7,
-  main = "Top 50 DEGs"
-)
-
-dev.off()
-```
 ---
 
 # 26. Prepare Gene Lists for Enrichment Analysis
 
-The background gene list represents genes with interpretable DEA results that could have been selected as DEGs and have a mapped Entrez ID. Use the same identifier type for the DEG list and its background.
+Differential expression analysis tells us **which genes change**, but enrichment analysis helps us investigate **which biological functions or pathways are represented among those genes**.
+
+For enrichment analysis, we need two gene lists:
+
+1. the **DEG list** = genes that met our differential-expression criteria
+2. the **background gene list** = genes that were tested in the RNA-seq analysis and could potentially have been selected as DEGs
+
+It is important that both lists use the **same type of gene identifier**.
+
+In this tutorial, we will use **Entrez Gene IDs**.
 
 ```r
 # ============================================================
-# Prepare gene lists
+# Prepare gene lists for enrichment analysis
 # ============================================================
 
+# Entrez IDs of the selected DEGs
 deg_entrez <- DEGs %>%
   filter(!is.na(ENTREZID)) %>%
   pull(ENTREZID) %>%
   unique()
 
-deg_symbols <- DEGs %>%
-  filter(!is.na(external_gene_name), external_gene_name != "") %>%
-  pull(external_gene_name) %>%
-  unique()
-
+# Entrez IDs of genes included in the tested gene background
 background_entrez <- res_annot %>%
-  filter(!is.na(padj), !is.na(log2FoldChange), !is.na(ENTREZID)) %>%
+  filter(
+    !is.na(padj),
+    !is.na(ENTREZID)
+  ) %>%
   pull(ENTREZID) %>%
   unique()
+```
 
+### Check the gene lists
+
+```r
 length(deg_entrez)
-length(deg_symbols)
 length(background_entrez)
 ```
 
+The first number tells you how many DEGs have a valid Entrez ID.
+
+The second number tells you how many tested genes are available as the **background gene set**.
+
+> **Why do we need a background gene list?**  
+> Enrichment analysis asks whether a biological pathway or functional category is represented among the DEGs **more often than expected based on the genes that could have been detected in this experiment**.
+
+Therefore, the background should represent the genes that were actually tested in the RNA-seq analysis, rather than every gene in the genome.
+
+**Important:** The DEG list and the background list must use the same identifier type. In this tutorial, both lists use **Entrez Gene IDs**.
+
+
 ---
 
-# 27. GO Enrichment with clusterProfiler
+# 27. GO Biological Process Enrichment Analysis
 
-GO Biological Process enrichment tests whether particular annotated biological processes are overrepresented in the selected DEG list relative to the background. Enrichment suggests associations for further investigation; it does not prove that a pathway is activated or inhibited.
+Differential expression analysis identifies individual genes that change between MS and Control. However, we may also want to know whether these DEGs are associated with particular **biological processes**.
+
+For this, we can perform **Gene Ontology (GO) enrichment analysis**.
+
+Here, we focus on the **Biological Process (BP)** category of Gene Ontology.
+
+The analysis asks:
+
+> Are particular biological processes represented among our DEGs more often than expected based on the genes that were tested in this experiment?
 
 ```r
 # ============================================================
 # GO Biological Process enrichment
 # ============================================================
 
-ego_bp <- enrichGO(
+ego_bp <- clusterProfiler::enrichGO(
   gene = deg_entrez,
   universe = background_entrez,
   OrgDb = org.Hs.eg.db,
@@ -1993,29 +2366,72 @@ ego_bp <- enrichGO(
   qvalueCutoff = 0.2,
   readable = TRUE
 )
+```
 
+### What is happening here?
+
+The main arguments are:
+
+- `gene = deg_entrez` → the selected DEGs
+- `universe = background_entrez` → the genes used as the background
+- `OrgDb = org.Hs.eg.db` → the human gene annotation database
+- `keyType = "ENTREZID"` → tells the function that our gene IDs are Entrez IDs
+- `ont = "BP"` → performs enrichment for **GO Biological Process**
+- `pAdjustMethod = "BH"` → applies Benjamini-Hochberg multiple-testing correction
+- `readable = TRUE` → makes the gene information easier to interpret by converting IDs to gene symbols where possible
+
+### Inspect the enrichment results
+
+Convert the enrichment result to a table:
+
+```r
 ego_bp_df <- as.data.frame(ego_bp)
-
-write_tsv(
-  ego_bp_df,
-  file.path(out_dir, "clusterProfiler_GO_BP_enrichment.tsv")
-)
 
 head(ego_bp_df)
 ```
 
+The output contains the enriched GO Biological Process terms together with information such as their enrichment ratios, gene counts, and statistical significance.
+
+> **Important:** An enriched GO term means that genes associated with that biological process are **overrepresented in the selected DEG list** compared with the background. It does not prove that the biological process is activated or inhibited.
+
+### Save the enrichment results
+
+```r
+write_tsv(
+  ego_bp_df,
+  file.path(
+    out_dir,
+    "clusterProfiler_GO_BP_enrichment.tsv"
+  )
+)
+```
+
+### Visualize the enriched GO terms
+
+A dot plot provides a convenient overview of the most enriched biological processes.
+
 ```r
 # ============================================================
-# GO dotplot
+# GO enrichment dot plot
 # ============================================================
 
-p_go_dot <- dotplot(ego_bp, showCategory = 15) +
+p_go_dot <- enrichplot::dotplot(
+  ego_bp,
+  showCategory = 15
+) +
   ggtitle("GO Biological Process enrichment")
 
 p_go_dot
+```
 
+### Save the plot
+
+```r
 ggsave(
-  file.path(assets_dir, "bulkRNAseq_clusterProfiler_GO_BP_dotplot.png"),
+  file.path(
+    assets_dir,
+    "bulkRNAseq_clusterProfiler_GO_BP_dotplot.png"
+  ),
   p_go_dot,
   width = 8,
   height = 6,
@@ -2024,35 +2440,56 @@ ggsave(
 ```
 
 <p align="center">
-  <img src="../assets/bulkRNAseq_clusterProfiler_GO_BP_dotplot.png" alt="GO enrichment dotplot" width="750">
+  <img src="../assets/bulkRNAseq_clusterProfiler_GO_BP_dotplot.png" alt="GO Biological Process enrichment dot plot" width="750">
 </p>
 
----
+### How to interpret the dot plot
 
+Each dot represents one enriched **GO Biological Process**.
+
+Look at:
+
+- the **GO term name** to understand the biological process
+- the **GeneRatio** to see how many DEGs are associated with that process relative to the DEG list
+- the **Count** to see how many DEGs contribute to the term
+- the **adjusted p-value** to assess the statistical evidence for enrichment
+
+Focus on the overall biological patterns rather than interpreting a single GO term in isolation.
+
+**Important:** GO enrichment identifies biological processes that are associated with the DEG list. It generates hypotheses about the biology of the experiment, but it does not by itself prove a biological mechanism.
+
+
+---
 ### Self-check before WZ1
 
 Before attending the practical session, check whether you can answer the following questions:
 
-- [ ] Can I explain what information is stored in each of the four lines of a FASTQ record?
-- [ ] Can I explain what a Phred quality score represents?
-- [ ] Can I calculate a Phred quality score from an ASCII character and convert it into an error probability?
-- [ ] Can I explain what alignment/mapping means and why sequencing reads are mapped to a reference genome?
+- [ ] Can I explain what information is stored in the four lines of a **FASTQ record**?
+- [ ] Can I explain what a **Phred quality score** represents?
+- [ ] Can I calculate a Phred score from an ASCII character and relate it to sequencing error probability?
+- [ ] Can I explain what **alignment/mapping** means and why RNA-seq reads are mapped to a reference genome?
 - [ ] Can I name a suitable RNA-seq alignment tool?
-- [ ] Do I know what a BAM file contains?
-- [ ] Can I explain what a GTF annotation file contains and how it differs from a reference genome FASTA file?
-- [ ] Do I understand how aligned reads are converted into gene-level raw counts and a count matrix?
-- [ ] Can I explain what the rows and columns of a gene-level count matrix represent?
-- [ ] Can I explain why raw RNA-seq counts should be normalized before samples are compared?
-- [ ] Can I explain how differences in sequencing depth may lead to misleading comparisons of raw gene counts?
-- [ ] Do I understand why DESeq2 requires raw counts rather than manually normalized counts as input?
-- [ ] Can I interpret the direction and magnitude of a log2 fold change (log2FC)?
-- [ ] Can I convert a log2 fold change into an actual fold change and explain its biological meaning?
-- [ ] Do I understand the difference between a p-value and an adjusted p-value?
-- [ ] Can I use both the log2FC and adjusted p-value to decide whether a gene meets the specified criteria for differential expression?
-- [ ] Can I interpret the general pattern of a PCA plot and recognize a sample that may behave as an outlier?
+- [ ] Do I know what a **BAM file** contains?
+- [ ] Can I explain what a **GTF annotation file** contains and how it differs from a reference genome FASTA file?
+- [ ] Do I understand how aligned reads are converted into **gene-level raw counts** and a count matrix?
+- [ ] Can I explain what the **rows, columns, and values** of a gene-level count matrix represent?
+- [ ] Can I explain why the **sample order in the count matrix must match the sample metadata**?
+- [ ] Can I explain what **library size** means and why library sizes may differ between samples?
+- [ ] Can I explain why raw RNA-seq counts need to be **normalized** before samples are compared?
+- [ ] Do I understand why DESeq2 requires **raw counts** as input rather than manually normalized counts?
+- [ ] Can I explain what a DESeq2 **size factor** represents?
+- [ ] Can I interpret the direction and magnitude of a **log2 fold change (log2FC)**?
+- [ ] Can I convert a log2FC into an ordinary **fold change** and explain its biological meaning?
+- [ ] Do I understand the difference between a **p-value** and an **adjusted p-value (`padj`)**?
+- [ ] Can I explain why multiple-testing correction is necessary when thousands of genes are tested?
+- [ ] Can I use both `padj` and `|log2FC|` to decide whether a gene meets the specified **DEG criteria**?
+- [ ] Can I interpret the main features of an **MA plot**?
+- [ ] Can I interpret the general pattern of a **PCA plot** and recognize a sample that behaves differently from the others?
+- [ ] Can I interpret a **sample similarity heatmap** and explain what a high correlation between two samples means?
 - [ ] Can I explain possible biological and technical reasons for unexpected sample clustering?
-- [ ] Do I know which checks I should perform before deciding whether to exclude a sample?
-- [ ] Can I follow the provided R workflow and explain what the main analysis steps are doing?
+- [ ] Do I understand why a sample should not be excluded based on a single plot alone?
+- [ ] Can I explain the difference between a heatmap of the **most variable genes** and a heatmap of the **top DEGs**?
+- [ ] Can I explain, at a basic level, what **GO Biological Process enrichment analysis** tells us?
+- [ ] Can I follow the provided R workflow and explain the purpose of the main analysis steps?
 
 > If you cannot confidently answer some of these questions, return to the corresponding section of the tutorial before WZ1.
-
