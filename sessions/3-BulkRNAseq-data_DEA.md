@@ -1133,7 +1133,11 @@ After this step, the `dds` object contains the information needed to extract the
 
 ---
 
-# 12. Inspect DESeq2 Size Factors
+## 12. Inspect DESeq2 Size Factors
+
+During the previous `DESeq()` step, DESeq2 estimated a **size factor** for each sample to account for differences in sequencing depth and library composition.
+
+You can inspect these values using:
 
 ```r
 # ============================================================
@@ -1143,13 +1147,36 @@ After this step, the `dds` object contains the information needed to extract the
 sizeFactors(dds)
 ```
 
-The size factors show how much each sample is scaled during DESeq2 normalization.
+Each sample has one size factor.
 
-A size factor reflects relative scaling, not necessarily the ratio of total mapped reads. The original counts remain stored in `dds`; `counts(dds, normalized = TRUE)` provides normalized values for inspection.
+DESeq2 uses these values to bring the samples onto a comparable scale. In simplified terms:
+
+```text
+normalized count = raw count / size factor
+```
+
+Therefore:
+
+- a size factor **greater than 1** means the sample counts are scaled down
+- a size factor **less than 1** means the sample counts are scaled up
+
+> **Important:** The size factor is a relative normalization factor. It is not simply the ratio of total mapped reads between samples.
+
+The original raw counts remain stored in the `dds` object. If you want to inspect the normalized counts, use:
+
+```r
+counts(dds, normalized = TRUE)
+```
+
+These normalized counts are useful for inspecting and comparing expression values across samples.
 
 ---
 
-# 13. Dispersion Plot
+## 13. Inspect the Dispersion Estimates
+
+DESeq2 estimates how much the expression of each gene varies between biological samples. This variability is described by the **dispersion**.
+
+The dispersion plot helps us inspect these estimates and the overall relationship between gene expression level and variability.
 
 ```r
 # ============================================================
@@ -1157,9 +1184,19 @@ A size factor reflects relative scaling, not necessarily the ratio of total mapp
 # ============================================================
 
 plotDispEsts(dds)
+```
 
-png(file.path(assets_dir, "Disp_plot.png"), width = 800, height = 600)
+### Save the plot
+
+```r
+png(
+  file.path(assets_dir, "Disp_plot.png"),
+  width = 800,
+  height = 600
+)
+
 plotDispEsts(dds)
+
 dev.off()
 ```
 
@@ -1167,68 +1204,111 @@ dev.off()
   <img src="../assets/Disp_plot.png" alt="Dispersion plot" width="800">
 </p>
 
-The **dispersion plot** shows:
+### How to interpret the plot
 
-- **Black dots**: gene-wise dispersion estimates
-- **Red curve**: fitted dispersion trend
-- **Blue circles**: final dispersion estimates used in testing (outlier estimates may remain unshrunken)
+The dispersion plot shows:
 
-Low-count genes usually have more variability.  
-High-count genes usually have more stable expression estimates.
+- **Black dots** = gene-wise dispersion estimates calculated for individual genes
+- **Red curve** = the fitted relationship between mean expression and dispersion
+- **Blue circles** = the final dispersion estimates used by DESeq2 for statistical testing
 
-DESeq2 shrinks noisy gene-wise dispersion estimates toward the fitted trend.  
-This stabilizes estimates of biological variability, particularly when replicate numbers are limited.
+DESeq2 uses information from all genes to estimate the general dispersion trend. Noisy gene-wise estimates can then be **shrunk toward this fitted trend**, giving more stable estimates of biological variability.
+
+Genes with low mean counts often have less precise dispersion estimates, while genes with higher counts generally provide more information for estimating variability.
+
+Some genes may behave as dispersion outliers. Their estimates may not be shrunk toward the fitted trend.
+
+> **Why is this useful?**  
+> Reliable dispersion estimates are important because DESeq2 uses them when testing whether the expression difference between **MS and Control** is larger than expected from normal biological variability.
+
 
 ---
 
-# 14. MA Plot
+## 14. Inspect the MA Plot
+
+An **MA plot** provides an overview of the differential expression results by comparing the average expression of each gene with its log2 fold change.
 
 ```r
 # ============================================================
 # MA plot
 # ============================================================
 
-png(file.path(assets_dir, "MAplot.png"), width = 800, height = 600)
+plotMA(
+  dds,
+  alpha = 0.05,
+  ylim = c(-10, 10),
+  main = "DESeq2 MA plot: MS vs Control"
+)
+```
 
-plotMA(dds, ylim = c(-10, 10), main = "DESeq2 MA plot: MS vs Control")
+### Save the plot
+
+```r
+png(
+  file.path(assets_dir, "MAplot.png"),
+  width = 800,
+  height = 600
+)
+
+plotMA(
+  dds,
+  alpha = 0.05,
+  ylim = c(-10, 10),
+  main = "DESeq2 MA plot: MS vs Control"
+)
 
 dev.off()
 ```
 
 <p align="center">
-  <img src="../assets/MAplot.png" alt="MAplot" width="800">
+  <img src="../assets/MAplot.png" alt="MA plot" width="800">
 </p>
 
-The **MA plot** shows:
+### How to interpret the MA plot
 
-- **M**: log2 fold change
-- **A**: average expression
-- **Grey points**: genes not highlighted as statistically significant
-- **Colored points** (blue in this example): genes with adjusted p-values below the MA plot’s significance threshold. The default threshold may differ from the DEG selection criteria in Section 20; the MA plot does not automatically apply the fold-change cutoff.
+Each point represents one gene.
 
-Genes with positive log2FC are upregulated in MS.  
-Genes with negative log2FC are downregulated in MS.
+- **x-axis** = mean normalized expression of the gene across all samples
+- **y-axis** = log2 fold change for **MS compared with Control**
+- **Grey points** = genes with `padj >= 0.05` or without a significant adjusted p-value
+- **Blue points** = genes with `padj < 0.05`
 
-Low-count genes often show a wider spread because they are noisier.  
-High-count genes usually have more stable fold-change estimates.
+Because **Control** was set as the reference group:
+
+- **positive log2FC** = higher expression in MS
+- **negative log2FC** = lower expression in MS compared with Control
+
+Genes with lower counts often show a wider spread in log2 fold changes because their fold-change estimates are less precise. Genes with higher counts generally have more stable estimates.
+
+If a gene has a log2 fold change outside the displayed range (`-10` to `10`), it is shown as a triangle at the top or bottom of the plot.
+
+**Important:** The blue color here is based only on the adjusted p-value threshold (`padj < 0.05`). It does **not** apply a log2 fold-change cutoff. We will apply both statistical significance and fold-change criteria later when selecting differentially expressed genes.
 
 ---
 
-# 15. VST Transformation and PCA Plot
+## 15. VST Transformation and PCA Plot
+
+Raw RNA-seq counts have a strong relationship between their mean and variance. Before using the data for exploratory analyses such as PCA, we apply a **variance-stabilizing transformation (VST)**.
+
+VST makes the variability of gene-expression values more comparable across the range of expression levels and is useful for visualization and sample-level quality assessment.
 
 ```r
 # ============================================================
 # VST transformation and PCA
 # ============================================================
 
-vsd <- vst(dds, blind = FALSE)
+vsd <- vst(dds, blind = TRUE)
 
 p_pca <- plotPCA(vsd, intgroup = "condition") +
   theme_minimal(base_size = 12) +
-  labs(title = "PCA plot of VST-normalized expression")
+  labs(title = "PCA plot of variance-stabilized expression")
 
 p_pca
+```
 
+### Save the plot
+
+```r
 ggsave(
   file.path(assets_dir, "PCAplot.png"),
   p_pca,
@@ -1239,97 +1319,114 @@ ggsave(
 ```
 
 <p align="center">
-  <img src="../assets/PCAplot.png" alt="PCAplot" width="800">
+  <img src="../assets/PCAplot.png" alt="PCA plot" width="800">
 </p>
 
-The PCA plot shows how samples group based on gene-expression patterns after normalization and variance-stabilizing transformation. PCA summarizes major sources of variation in the samples; nearby points have similar profiles in the displayed principal components. The percentages on the axes indicate how much variation those components explain. VST values are used for exploratory plots, not as input to count-based differential expression testing.
+### How to interpret the PCA plot
 
-Possible interpretations:
+A **Principal Component Analysis (PCA)** plot summarizes the major patterns of variation between samples based on their gene-expression profiles.
 
-- Controls may cluster closely if they are homogeneous
-- MS samples may show more heterogeneity
-- Strong heterogeneity can reduce statistical power
-- More biological replicates may improve statistical power
+By default, `plotPCA()` uses the **500 genes with the highest variance** across the samples.
 
-### How to interpret an unexpected sample in a PCA plot
+Each point represents one sample.
 
-Ideally, biological replicates from the same experimental condition should show relatively similar gene expression profiles. However, biological samples are not identical, and some variability is expected.
+- Samples that are **close together** have relatively similar expression profiles.
+- Samples that are **far apart** have more different expression profiles.
+- The percentages shown on the PC1 and PC2 axes indicate how much of the total variation is explained by each principal component.
 
-If one sample does not cluster with the other samples from the same condition, several explanations are possible.
-
-**Biological explanations:**
-
-- Natural biological variability between individuals.
-
-- Differences in the biological response to a treatment.
-
-- Differences in tissue or cell-type composition.
-
-**Technical explanations:**
-
-- Differences in RNA or sequencing quality.
-
-- Differences in library preparation or sequencing batches.
-
-- Low sequencing depth or poor alignment quality.
-
-- Incorrect sample labeling or sample metadata.
-
-Before deciding whether to exclude a sample, investigate the possible reason for its unexpected behavior.
+Look at whether samples from the same condition tend to cluster together and whether any sample behaves differently from the others.
 
 For example:
 
-- Check the sample identifiers and experimental metadata.
+- Control samples may cluster together if their expression profiles are similar.
+- MS samples may show more biological variability.
+- A sample located far from the other samples in its group may require further investigation.
 
-- Compare library sizes between samples.
+> **Important:** VST-transformed values are used for exploratory analyses such as PCA and clustering. DESeq2 differential expression testing is performed using the **raw counts**, not the VST-transformed values.
 
-- Review FASTQ quality-control results and alignment statistics, if available.
+### How to investigate an unexpected sample
 
-- Examine the sample-distance heatmap to determine whether the sample is also different according to another visualization.
+Biological replicates are not expected to be identical, so some variation between samples is normal.
 
-- Check whether technical variables, such as sequencing batch, could explain the observed clustering.
+If one sample does not cluster with the other samples from the same condition, possible explanations include:
 
-An unusual position in a PCA plot does not automatically mean that the sample is of poor quality. A sample may represent genuine biological variation.
+**Biological factors:**
 
-Therefore, a sample should not be excluded solely because it does not cluster with the other samples in its experimental condition. Sample exclusion should be supported by documented evidence.
+- Natural biological variation between individuals
+- Differences in biological response
+- Differences in tissue or cell composition
 
-**Self-check question**
+**Technical factors:**
 
-Imagine that two samples from a treatment group cluster closely together, but the third treatment sample is located close to the control group.
+- Differences in RNA or sequencing quality
+- Differences in library preparation or sequencing batch
+- Low sequencing depth or poor alignment quality
+- Incorrect sample labeling or metadata
 
-- [ ] What could explain this observation?
-- [ ] What information or additional analysis would help you investigate this sample?
-- [ ] Would you immediately remove this sample from the differential expression analysis? Why or why not?
+Before excluding a sample, investigate the possible reason for its unusual position.
+
+You could:
+
+- check the sample identifiers and metadata
+- compare the library sizes
+- review sequencing quality and alignment statistics, if available
+- examine a sample-distance heatmap
+- check whether a technical factor such as sequencing batch could explain the pattern
+
+> **Important:** Do not remove a sample simply because it appears separated from the other samples in the PCA plot. Sample exclusion should be supported by additional evidence.
+
+### Self-check
+
+Imagine that two MS samples cluster closely together, but the third MS sample is positioned close to the Control samples.
+
+- [ ] What biological or technical factors could explain this observation?
+- [ ] What additional information would you check?
+- [ ] Would you immediately remove this sample from the analysis? Why or why not?
 
 ---
 
-# 16. Sample Distance Heatmap
+## 16. Sample Distance Heatmap
 
-This heatmap summarizes distances between samples using VST-transformed expression values. Both axes represent samples. Smaller distances indicate more similar expression profiles. Compare this heatmap with the PCA plot as an additional quality-control check.
+The PCA plot gives one way to compare the overall expression profiles of the samples. A **sample distance heatmap** provides another view of the same question.
+
+Here, we calculate the distance between every pair of samples using the **VST-transformed expression values** created in the previous step.
+
+Smaller distances indicate that two samples have more similar gene-expression profiles.
 
 ```r
 # ============================================================
 # Sample distance heatmap
 # ============================================================
 
+# Extract the VST-transformed expression matrix
 vst_matrix <- assay(vsd)
 
+# Calculate distances between samples
 sample_dist <- dist(t(vst_matrix))
 
+# Convert the distances to a matrix
 sample_dist_matrix <- as.matrix(sample_dist)
 
+# Add sample names
 rownames(sample_dist_matrix) <- colnames(vst_matrix)
 colnames(sample_dist_matrix) <- colnames(vst_matrix)
 
+# Create sample annotation
 annotation_col <- data.frame(
   condition = coldata$condition
 )
 
 rownames(annotation_col) <- rownames(coldata)
+```
 
-png(file.path(assets_dir, "bulkRNAseq_sample_distance_heatmap.png"),
-    width = 800,
-    height = 700)
+### Create and save the heatmap
+
+```r
+png(
+  file.path(assets_dir, "bulkRNAseq_sample_distance_heatmap.png"),
+  width = 800,
+  height = 700
+)
 
 pheatmap(
   sample_dist_matrix,
@@ -1340,6 +1437,32 @@ pheatmap(
 
 dev.off()
 ```
+
+<p align="center">
+  <img src="../assets/bulkRNAseq_sample_distance_heatmap.png" alt="Sample distance heatmap" width="800">
+</p>
+
+### How to interpret the heatmap
+
+Both the rows and columns represent the **samples**.
+
+The heatmap shows the calculated distance between each pair of samples:
+
+- **smaller distance** = more similar overall expression profiles
+- **larger distance** = more different expression profiles
+
+The clustering of the rows and columns helps show which samples have the most similar expression patterns.
+
+Compare the heatmap with the PCA plot from the previous section.
+
+Ask:
+
+- Do samples from the same condition tend to cluster together?
+- Does the heatmap support the pattern seen in the PCA plot?
+- Is there a sample that appears different from the other samples in its group?
+
+**Important:** The sample distance heatmap is an exploratory quality-control tool. It can help identify unusual sample relationships, but a sample should not be excluded based on this plot alone.
+
 
 ---
 
