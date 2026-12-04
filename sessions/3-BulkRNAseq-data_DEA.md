@@ -1233,7 +1233,7 @@ An **MA plot** provides an overview of the differential expression results by co
 # MA plot
 # ============================================================
 
-plotMA(
+DESeq2::plotMA(
   dds,
   alpha = 0.05,
   ylim = c(-10, 10),
