@@ -731,16 +731,39 @@ colSums(cts)
 ```
 ---
 
-# 6. Reorder Samples
+## 6. Verify and Reorder the Samples
 
-Edit this section based on your dataset: GSE111972 (microglia, MS vs Control).
+Before creating the DESeq2 dataset, we need to make sure that the samples in our count matrix are in the correct order.
 
-For the original MS vs Control example:
+This is important because, in the next step, we will create a **sample metadata table** that tells DESeq2 which samples belong to the **MS group** and which belong to the **Control group**.
+
+The order of the columns in the count matrix must match the order of the samples in the metadata table.
+
+For this dataset (`GSE111972`), we are using six white-matter microglia samples:
 
 ```text
 SRR6849240, SRR6849241, SRR6849242 = MS
+
 SRR6849255, SRR6849256, SRR6849257 = Control
 ```
+
+You can verify the sample identities on the GEO page by checking the sample names.
+
+For example, the GEO sample list contains:
+
+```text
+Sample_MS_WM_1
+Sample_MS_WM_10
+Sample_MS_WM_11
+
+Sample_CON_WM_1
+Sample_CON_WM_10
+Sample_CON_WM_11
+```
+
+This confirms which samples belong to the **MS** and **Control** groups.
+
+Now define the sample order that we want to use:
 
 ```r
 # ============================================================
@@ -752,14 +775,50 @@ expected_samples <- c(
   "SRR6849255", "SRR6849256", "SRR6849257"
 )
 
-if (!setequal(expected_samples, colnames(cts)) || anyDuplicated(colnames(cts))) {
-  stop("Sample names do not match the six expected samples. Check the count matrix before continuing.")
-}
+# Check the current sample order
+colnames(cts)
 
-cts <- cts[, expected_samples, drop = FALSE]
+# Reorder the count matrix
+cts <- cts[, expected_samples]
 
+# Check the final sample order
 colnames(cts)
 ```
+
+After running the final command:
+
+```r
+colnames(cts)
+```
+
+you should see the samples in this order:
+
+```text
+"SRR6849240" "SRR6849241" "SRR6849242"
+"SRR6849255" "SRR6849256" "SRR6849257"
+```
+
+The first three columns are the **MS samples**, followed by the three **Control samples**.
+
+### Why is the order important?
+
+DESeq2 uses:
+
+- the **columns of the count matrix** for the samples
+- the **rows of the metadata table** for the sample information
+
+These must correspond to each other in exactly the same order.
+
+For example:
+
+```text
+Count matrix column 1  -> SRR6849240
+Metadata row 1         -> SRR6849240
+```
+
+If the order does not match, DESeq2 could assign the wrong experimental condition to a sample. This would lead to incorrect differential expression results.
+
+> **Important:** Always verify the sample identities and sample order before starting the differential expression analysis.
 
 ---
 
