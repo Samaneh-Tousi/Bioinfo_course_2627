@@ -1837,12 +1837,7 @@ A **volcano plot** combines two important pieces of information from the differe
 
 Genes that are both statistically significant and have a sufficiently large expression change appear toward the upper left or upper right of the plot.
 
-The thresholds used here are the same thresholds defined when selecting DEGs:
-
-```text
-padj < 0.05
-|log2FC| > 0.5
-```
+The thresholds used here are the same thresholds defined when selecting DEGs: padj < 0.05 and |log2FC| > 0.5
 
 ```r
 # ============================================================
