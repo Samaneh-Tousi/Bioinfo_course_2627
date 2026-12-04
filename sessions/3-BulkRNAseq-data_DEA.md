@@ -695,7 +695,7 @@ colnames(counts_raw)
 
 ---
 
-## 5. Prepare the Count Matrix
+# 5. Prepare the Count Matrix
 
 For differential expression analysis, we need a count matrix in which:
 
@@ -731,7 +731,7 @@ colSums(cts)
 ```
 ---
 
-## 6. Verify and Reorder the Samples
+# 6. Verify and Reorder the Samples
 
 Before creating the DESeq2 dataset, we need to make sure that the samples in our count matrix are in the correct order.
 
@@ -822,7 +822,7 @@ If the order does not match, DESeq2 could assign the wrong experimental conditio
 
 ---
 
-## 7. Create the Sample Metadata
+# 7. Create the Sample Metadata
 
 Now that the samples are in the correct order, we need to tell DESeq2 which samples belong to the **MS group** and which belong to the **Control group**.
 
@@ -911,7 +911,7 @@ This confirms that each column of the count matrix corresponds to the correct ro
 
 ---
 
-## 8. Check Library Sizes
+# 8. Check Library Sizes
 
 Before starting differential expression analysis, it is useful to compare the total number of gene-assigned reads across the samples.
 
@@ -985,7 +985,7 @@ bulkRNAseq_library_sizes.png
 ![Library size per sample](../assets/Library_size_per_sample.png)
 ---
 
-## 9. Create the DESeq2 Dataset
+# 9. Create the DESeq2 Dataset
 
 Now we have the two main inputs required by DESeq2:
 
@@ -1041,7 +1041,7 @@ At this point, we have created the DESeq2 dataset, but the differential expressi
 
 ---
 
-## 10. Filter Low-Count Genes
+# 10. Filter Low-Count Genes
 
 RNA-seq datasets often contain many genes with very low counts or no counts at all.
 
@@ -1104,7 +1104,7 @@ You should see that the number of genes decreases after filtering.
 
 ---
 
-## 11. Run DESeq2
+# 11. Run DESeq2
 
 Now we can run the differential expression analysis.
 
@@ -1133,7 +1133,7 @@ After this step, the `dds` object contains the information needed to extract the
 
 ---
 
-## 12. Inspect DESeq2 Size Factors
+# 12. Inspect DESeq2 Size Factors
 
 During the previous `DESeq()` step, DESeq2 estimated a **size factor** for each sample to account for differences in sequencing depth and library composition.
 
@@ -1172,7 +1172,7 @@ These normalized counts are useful for inspecting and comparing expression value
 
 ---
 
-## 13. Inspect the Dispersion Estimates
+# 13. Inspect the Dispersion Estimates
 
 DESeq2 estimates how much the expression of each gene varies between biological samples. This variability is described by the **dispersion**.
 
@@ -1224,7 +1224,7 @@ Some genes may behave as dispersion outliers. Their estimates may not be shrunk 
 
 ---
 
-## 14. Inspect the MA Plot
+# 14. Inspect the MA Plot
 
 An **MA plot** provides an overview of the differential expression results by comparing the average expression of each gene with its log2 fold change.
 
@@ -1286,7 +1286,7 @@ If a gene has a log2 fold change outside the displayed range (`-10` to `10`), it
 
 ---
 
-## 15. VST Transformation and PCA Plot
+# 15. VST Transformation and PCA Plot
 
 Raw RNA-seq counts have a strong relationship between their mean and variance. Before using the data for exploratory analyses such as PCA, we apply a **variance-stabilizing transformation (VST)**.
 
@@ -1385,7 +1385,7 @@ Imagine that two MS samples cluster closely together, but the third MS sample is
 
 ---
 
-## 16. Sample Similarity Heatmap
+# 16. Sample Similarity Heatmap
 
 The PCA plot gives one way to compare the overall expression profiles of the samples. A **sample similarity heatmap** provides another view of the same question.
 
@@ -1465,7 +1465,7 @@ Ask:
 
 ---
 
-## 17. Extract the DESeq2 Results
+# 17. Extract the DESeq2 Results
 
 After running `DESeq()`, we can extract the differential expression results for **MS compared with Control**.
 
@@ -1546,7 +1546,7 @@ The results table contains several important columns:
 
 ---
 
-## 18. Annotate the Genes
+# 18. Annotate the Genes
 
 The DESeq2 results currently identify genes using **Ensembl gene IDs**, for example:
 
@@ -1636,7 +1636,7 @@ This creates an annotated DESeq2 results table that can be used in the next step
 
 ---
 
-## 19. Identify Differentially Expressed Genes
+# 19. Identify Differentially Expressed Genes
 
 Now we can select the genes that meet our criteria for **differential expression**.
 
@@ -1731,7 +1731,7 @@ This file contains the genes that meet both the adjusted p-value and log2 fold-c
 
 ---
 
-## 20. p-value, Adjusted p-value, and FDR
+# 20. p-value, Adjusted p-value, and FDR
 
 In differential expression analysis, thousands of genes are tested at the same time.
 
@@ -1828,7 +1828,7 @@ Therefore, this gene is **not statistically significant after correction for mul
 
 ---
 
-## 21. Volcano Plot
+# 21. Volcano Plot
 
 A **volcano plot** combines two important pieces of information from the differential expression analysis:
 
