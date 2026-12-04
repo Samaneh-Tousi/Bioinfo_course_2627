@@ -2335,23 +2335,85 @@ Therefore, the background should represent the genes that were actually tested i
 
 # 26. GO Biological Process Enrichment Analysis
 
-Differential expression analysis identifies individual genes that change between MS and Control. However, we may also want to know whether these DEGs are associated with particular **biological processes**.
+Differential expression analysis identifies individual genes that change between MS and Control. We may also want to know whether groups of these genes are associated with particular **biological processes**.
 
 For this, we can perform **Gene Ontology (GO) enrichment analysis**.
 
 Here, we focus on the **Biological Process (BP)** category of Gene Ontology.
 
-The analysis asks:
+Because our DEGs can be either upregulated or downregulated in MS, we will perform the enrichment analysis **separately for the two directions**.
 
-> Are particular biological processes represented among our DEGs more often than expected based on the genes that were tested in this experiment?
+In this comparison:
+
+```text
+positive log2FC  = higher expression in MS
+negative log2FC  = lower expression in MS
+```
+
+The enrichment analysis asks:
+
+> Are particular biological processes represented among the upregulated or downregulated genes more often than expected based on the genes that were tested in this experiment?
+
+## Prepare the upregulated and downregulated gene lists
+
+We first separate the DEGs according to the direction of their log2 fold change.
 
 ```r
 # ============================================================
-# GO Biological Process enrichment
+# Prepare gene lists for GO enrichment
 # ============================================================
 
-ego_bp <- clusterProfiler::enrichGO(
-  gene = deg_entrez,
+# Upregulated genes in MS
+up_entrez <- DEGs %>%
+  filter(
+    log2FoldChange > lfc_thr,
+    !is.na(ENTREZID)
+  ) %>%
+  pull(ENTREZID) %>%
+  unique()
+
+# Downregulated genes in MS
+down_entrez <- DEGs %>%
+  filter(
+    log2FoldChange < -lfc_thr,
+    !is.na(ENTREZID)
+  ) %>%
+  pull(ENTREZID) %>%
+  unique()
+
+# Background genes
+background_entrez <- res_annot %>%
+  filter(
+    !is.na(padj),
+    !is.na(ENTREZID)
+  ) %>%
+  pull(ENTREZID) %>%
+  unique()
+```
+
+Check how many genes are available in each list:
+
+```r
+length(up_entrez)
+length(down_entrez)
+length(background_entrez)
+```
+
+The same background gene list is used for both enrichment analyses.
+
+---
+
+## GO enrichment of upregulated genes
+
+We first test whether particular GO Biological Process terms are overrepresented among the genes that are **upregulated in MS**.
+
+```r
+# ============================================================
+# GO Biological Process enrichment: upregulated genes
+# ============================================================
+
+ego_up <- clusterProfiler::enrichGO(
+  gene = up_entrez,
   universe = background_entrez,
   OrgDb = org.Hs.eg.db,
   keyType = "ENTREZID",
@@ -2363,71 +2425,51 @@ ego_bp <- clusterProfiler::enrichGO(
 )
 ```
 
-### What is happening here?
-
-The main arguments are:
-
-- `gene = deg_entrez` → the selected DEGs
-- `universe = background_entrez` → the genes used as the background
-- `OrgDb = org.Hs.eg.db` → the human gene annotation database
-- `keyType = "ENTREZID"` → tells the function that our gene IDs are Entrez IDs
-- `ont = "BP"` → performs enrichment for **GO Biological Process**
-- `pAdjustMethod = "BH"` → applies Benjamini-Hochberg multiple-testing correction
-- `readable = TRUE` → makes the gene information easier to interpret by converting IDs to gene symbols where possible
-
-### Inspect the enrichment results
-
-Convert the enrichment result to a table:
+Convert the results to a table:
 
 ```r
-ego_bp_df <- as.data.frame(ego_bp)
+ego_up_df <- as.data.frame(ego_up)
 
-head(ego_bp_df)
+head(ego_up_df)
 ```
 
-The output contains the enriched GO Biological Process terms together with information such as their enrichment ratios, gene counts, and statistical significance.
-
-> **Important:** An enriched GO term means that genes associated with that biological process are **overrepresented in the selected DEG list** compared with the background. It does not prove that the biological process is activated or inhibited.
-
-### Save the enrichment results
+Save the enrichment results:
 
 ```r
 write_tsv(
-  ego_bp_df,
+  ego_up_df,
   file.path(
     out_dir,
-    "clusterProfiler_GO_BP_enrichment.tsv"
+    "GO_BP_upregulated_MS.tsv"
   )
 )
 ```
 
-### Visualize the enriched GO terms
-
-A dot plot provides a convenient overview of the most enriched biological processes.
+### Visualize the enriched processes
 
 ```r
 # ============================================================
-# GO enrichment dot plot
+# GO dot plot: upregulated genes
 # ============================================================
 
-p_go_dot <- enrichplot::dotplot(
-  ego_bp,
+p_go_up <- enrichplot::dotplot(
+  ego_up,
   showCategory = 15
 ) +
-  ggtitle("GO Biological Process enrichment")
+  ggtitle("GO Biological Process — Upregulated in MS")
 
-p_go_dot
+p_go_up
 ```
 
-### Save the plot
+Save the plot:
 
 ```r
 ggsave(
   file.path(
     assets_dir,
-    "bulkRNAseq_clusterProfiler_GO_BP_dotplot.png"
+    "GO_BP_upregulated_MS.png"
   ),
-  p_go_dot,
+  p_go_up,
   width = 8,
   height = 6,
   dpi = 300
@@ -2435,24 +2477,114 @@ ggsave(
 ```
 
 <p align="center">
-  <img src="../assets/bulkRNAseq_clusterProfiler_GO_BP_dotplot.png" alt="GO Biological Process enrichment dot plot" width="750">
+  <img src="../assets/GO_BP_upregulated_MS.png" alt="GO Biological Process enrichment of upregulated genes" width="750">
 </p>
 
-### How to interpret the dot plot
+---
+
+## GO enrichment of downregulated genes
+
+Next, we test whether particular GO Biological Process terms are overrepresented among the genes that are **downregulated in MS**.
+
+```r
+# ============================================================
+# GO Biological Process enrichment: downregulated genes
+# ============================================================
+
+ego_down <- clusterProfiler::enrichGO(
+  gene = down_entrez,
+  universe = background_entrez,
+  OrgDb = org.Hs.eg.db,
+  keyType = "ENTREZID",
+  ont = "BP",
+  pAdjustMethod = "BH",
+  pvalueCutoff = 0.05,
+  qvalueCutoff = 0.2,
+  readable = TRUE
+)
+```
+
+Convert the results to a table:
+
+```r
+ego_down_df <- as.data.frame(ego_down)
+
+head(ego_down_df)
+```
+
+Save the enrichment results:
+
+```r
+write_tsv(
+  ego_down_df,
+  file.path(
+    out_dir,
+    "GO_BP_downregulated_MS.tsv"
+  )
+)
+```
+
+### Visualize the enriched processes
+
+```r
+# ============================================================
+# GO dot plot: downregulated genes
+# ============================================================
+
+p_go_down <- enrichplot::dotplot(
+  ego_down,
+  showCategory = 15
+) +
+  ggtitle("GO Biological Process — Downregulated in MS")
+
+p_go_down
+```
+
+Save the plot:
+
+```r
+ggsave(
+  file.path(
+    assets_dir,
+    "GO_BP_downregulated_MS.png"
+  ),
+  p_go_down,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
+```
+
+<p align="center">
+  <img src="../assets/GO_BP_downregulated_MS.png" alt="GO Biological Process enrichment of downregulated genes" width="750">
+</p>
+
+## How to interpret the GO enrichment plots
 
 Each dot represents one enriched **GO Biological Process**.
 
 Look at:
 
-- the **GO term name** to understand the biological process
-- the **GeneRatio** to see how many DEGs are associated with that process relative to the DEG list
-- the **Count** to see how many DEGs contribute to the term
+- the **GO term name** to identify the biological process
+- the **GeneRatio** to see how strongly the process is represented in the gene list
+- the **Count** to see how many genes contribute to the GO term
 - the **adjusted p-value** to assess the statistical evidence for enrichment
 
-Focus on the overall biological patterns rather than interpreting a single GO term in isolation.
+The two analyses should be interpreted separately:
 
-**Important:** GO enrichment identifies biological processes that are associated with the DEG list. It generates hypotheses about the biology of the experiment, but it does not by itself prove a biological mechanism.
+- enrichment among **upregulated genes** identifies biological processes that are overrepresented among genes with higher expression in MS
+- enrichment among **downregulated genes** identifies biological processes that are overrepresented among genes with lower expression in MS
 
+Compare the two plots and ask:
+
+- Which biological processes are enriched among the upregulated genes?
+- Which biological processes are enriched among the downregulated genes?
+- Are different biological themes observed in the two gene sets?
+- Do several related GO terms point toward a common biological pattern?
+
+**Important:** An enriched GO term does not automatically mean that the entire biological process is activated or inhibited. It means that genes associated with that process are overrepresented in the selected upregulated or downregulated gene list.
+
+**Note:** If one gene list contains only a small number of DEGs, it may produce few or no statistically significant GO terms. This is a valid result and should not be corrected by changing the DEG thresholds simply to obtain enrichment.
 
 ---
 ### Self-check before WZ1
