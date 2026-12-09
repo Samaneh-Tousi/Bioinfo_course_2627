@@ -37,13 +37,16 @@ Bulk RNA sequencing (bulk RNA-seq) is a high-throughput technique used to measur
   
 ---
 
+
 # Understanding FASTQ Files as First Inputs
 
-**FASTQ** files are text files commonly used to store raw sequencing data produced by next-generation sequencing technologies. Each sequencing read is recorded together with its nucleotide sequence (A, T, C, G, and N for an undetermined base) and a corresponding quality score for each base, indicating how confident the sequencer is in that base call. FASTQ files are usually the starting point for many bioinformatics workflows, such as RNA-seq, whole-genome sequencing, and metagenomics.
+**FASTQ** files are text files commonly used to store raw sequencing data produced by next-generation sequencing technologies. Each sequencing read is recorded together with its nucleotide sequence (A, T, C, G, and N for an undetermined base) and a corresponding quality score for each base, indicating how confident the sequencer is in that base call.
+
+FASTQ files are usually the starting point for many bioinformatics workflows, such as RNA-seq, whole-genome sequencing, and metagenomics.
 
 A typical FASTQ file starts with lines like these:
 
-```
+```text
 @SRR6849240.1 1 length=76
 CCTAGNTAATTTTTTGTATTTTTAGTCGAGACAGGGTTTCTCCATGTTGGTCAGGCTGGTCTCGAACTCCCGACCT
 +SRR6849240.1 1 length=76
@@ -52,13 +55,12 @@ AAAAA#EEE/EEEEEEEEEEEEEEEEEEEEEEEEEEEAEEEEEEEEEEEEAEEEEEEEEEEE<EAEEEAEAE/<AA
 
 Each read is made up of four lines:
 
-| Line | Description                                       | Example                     |
-| ---- | ------------------------------------------------- | --------------------------- |
-| 1    | **Read ID** (starts with `@`) — unique identifier | `@SRR6849240.1`             |
-| 2    | **DNA sequence** — bases A, T, G, C, or N         | `CCTAGNTAATTTTTTGTATTTT...` |
-| 3    | **Separator line**, starts with `+`               | `+SRR6849240.1`             |
-| 4    | **Quality scores**, one symbol per base           | `AAAAA#EEE/EEEEEEEEEE...`   |
-
+| Line | Description | Example |
+| ---- | ----------- | ------- |
+| 1 | **Read ID** (starts with `@`) - identifier of the sequencing read | `@SRR6849240.1` |
+| 2 | **Nucleotide sequence** - bases A, T, G, C, or N | `CCTAGNTAATTTTTTGTATTTT...` |
+| 3 | **Separator line**, starts with `+` | `+SRR6849240.1` |
+| 4 | **Quality scores**, one character per base | `AAAAA#EEE/EEEEEEEEEE...` |
 
 So, this record describes one sequencing read with:
 
@@ -67,81 +69,357 @@ So, this record describes one sequencing read with:
 
 The first quality character describes the first base, the second character describes the second base, and so on. The sequence and quality lines must have the same length.
 
-**Quality score line**
+## Quality score line
 
-The 4th line (AAAAA#EEE/EEEE...) encodes the Phred quality score (Q) for each base, using [ASCII symbols](https://www.ascii-code.com/).
+The fourth line (`AAAAA#EEE/EEEE...`) encodes the Phred quality score (Q) for each base using [ASCII symbols](https://www.ascii-code.com/).
 
-Each character corresponds to a numeric quality value. For Phred+33 encoding:
+ASCII (American Standard Code for Information Interchange) is a character encoding system in which each character, such as a letter, number, or punctuation symbol, corresponds to a numerical value.
 
-**Q = ASCII decimal value − 33**
+In FASTQ files, these characters provide a compact way to store numerical sequencing quality scores.
 
-In other words, the Phred quality score (Q) expresses the estimated probability that a base was called incorrectly:
+For Phred+33 encoding:
 
-**Q = −10 × log10(P(error))**
+**Q = ASCII decimal value - 33**
+
+The Phred quality score (Q) expresses the estimated probability that a base was called incorrectly during sequencing:
+
+**Q = -10 × log10(P(error))**
 
 To calculate the error probability from a Phred score, use the inverse formula:
 
 **P(error) = 10^(-Q/10)**
 
-To express this probability as a percentage, multiply it by 100. The estimated base-call accuracy (%) is `100 × (1 − P(error))`.
+To express this probability as a percentage, multiply it by 100.
 
-| Q score | Base call accuracy | Error probability | ASCII character (Illumina 1.8+) |
-| ------- | ------------------ | ----------------- | ------------------------------- |
-| 10      | 90%                | 1 in 10           | `+`                             |
-| 20      | 99%                | 1 in 100          | `5`                             |
-| 30      | 99.9%              | 1 in 1,000        | `?`                             |
-| 40      | 99.99%             | 1 in 10,000       | `I`                             |
+**Error probability (%) = P(error) × 100**
 
+The estimated base-call accuracy is:
 
-So, the higher the score → the more reliable that base call.
+**Base-call accuracy (%) = 100 × (1 - P(error))**
 
-Modern Illumina FASTQ files typically use Phred+33 encoding, meaning the ASCII decimal value of the character minus 33 gives you the numeric quality score. Older FASTQ files may use different encodings; in this tutorial, assume Phred+33.
+| Q score | Base-call accuracy | Error probability | ASCII character (Phred+33) |
+| ------- | ------------------ | ----------------- | -------------------------- |
+| 10 | 90% | 1 in 10 | `+` |
+| 20 | 99% | 1 in 100 | `5` |
+| 30 | 99.9% | 1 in 1,000 | `?` |
+| 40 | 99.99% | 1 in 10,000 | `I` |
 
-**Let’s decode a few examples**
+So, the higher the Phred score, the lower the estimated error probability and the more reliable the base call.
 
-| Character | ASCII code | Q score | Base call accuracy                         |
-| --------- | ---------- | ------- | ------------------------------------------ |
-| **C**     | 67         | 34      | 99.96% correct (1 error in ~2500 bases)    |
-| **F**     | 70         | 37      | 99.98% correct (1 error in ~5000 bases)    |
-| **H**     | 72         | 39      | 99.99% correct (1 error in ~8000 bases)    |
-| **J**     | 74         | 41      | 99.992% correct (1 error in ~12,600 bases) |
-| **E**     | 69         | 36      | 99.97% correct                             |
-| **D**     | 68         | 35      | 99.97% correct                             |
+Modern Illumina FASTQ files typically use Phred+33 encoding, meaning that the ASCII decimal value of the character minus 33 gives you the numerical quality score.
 
+Older FASTQ files may use different encodings. In this tutorial, assume Phred+33 encoding.
 
-| Character | ASCII | Q score | Accuracy |
-| --------- | ----- | ------- | -------- |
-| `A`       | 65    | 32      | 99.94%   |
-| `E`       | 69    | 36      | 99.97%   |
-| `#`       | 35    | 2       | 37%      |
-| `/`       | 47    | 14      | 96%      |
-| `<`       | 60    | 27      | 99.8%    |
+## How to use the ASCII table
 
-**Worked example — from a quality character to error probability**
+Open the following website:
+
+[ASCII Code Table](https://www.ascii-code.com/)
+
+At first, the ASCII table may look complicated because it contains several columns representing different numerical encoding systems. However, for our purpose, you only need to focus on two columns:
+
+- **Symbol:** The character representing the quality score in the fourth line of a FASTQ record.
+- **DEC (decimal value):** The numerical ASCII value corresponding to that character.
+
+You do not need to understand or use the OCT, HEX, BIN, or HTML columns for this exercise.
+
+To calculate a Phred quality score:
+
+1. Identify a quality character in the fourth line of the FASTQ record.
+2. Find that character in the **Symbol** column of the ASCII table.
+3. Read its corresponding numerical value from the **DEC** column.
+4. Subtract 33 from this decimal value.
+5. The resulting number is the Phred quality score (Q).
+
+For example, if the quality character is `H`, find `H` in the Symbol column. Its corresponding DEC value is 72.
+
+```text
+Quality character = H
+ASCII decimal value = 72
+Phred quality score = 72 - 33 = 39
+```
+
+Remember that uppercase letters, lowercase letters, numbers, and punctuation symbols have different ASCII values.
+
+Also, a numerical character in the quality line does not directly represent its Phred score. For example, the character `5` has an ASCII decimal value of 53, corresponding to a Phred score of 20, not 5.
+
+> **Important:** You do not need to memorize ASCII values or learn the different computer encoding systems. You only need to know how to find the correct character in the ASCII table, read its decimal value, and convert it into a Phred quality score.
+
+## Let's decode a few examples
+
+| Character | ASCII decimal value | Q score | Estimated base-call accuracy |
+| --------- | ------------------- | ------- | ---------------------------- |
+| `C` | 67 | 34 | 99.96% correct (approximately 1 error in 2,500 bases) |
+| `F` | 70 | 37 | 99.98% correct (approximately 1 error in 5,000 bases) |
+| `H` | 72 | 39 | 99.99% correct (approximately 1 error in 8,000 bases) |
+| `J` | 74 | 41 | 99.992% correct (approximately 1 error in 12,600 bases) |
+| `E` | 69 | 36 | 99.97% correct |
+| `D` | 68 | 35 | 99.97% correct |
+
+Here are some additional examples from the FASTQ record shown above:
+
+| Character | ASCII decimal value | Q score | Estimated base-call accuracy |
+| --------- | ------------------- | ------- | ---------------------------- |
+| `A` | 65 | 32 | 99.94% |
+| `E` | 69 | 36 | 99.97% |
+| `#` | 35 | 2 | 36.90% |
+| `/` | 47 | 14 | 96.02% |
+| `<` | 60 | 27 | 99.80% |
+
+Notice that different quality characters can represent very different levels of confidence in the corresponding base calls.
+
+## Worked example 1 - From a quality character to error probability
 
 For the character `/`, the ASCII decimal value is 47.
 
 ```text
-Q = 47 − 33 = 14
-P(error) = 10^(-14/10) ≈ 0.0398
-Error probability ≈ 3.98%
-Base-call accuracy ≈ 96.02%
+Q = 47 - 33 = 14
+
+P(error) = 10^(-14/10)
+         = 10^(-1.4)
+         ≈ 0.0398
+
+Error probability = 0.0398 × 100
+                  ≈ 3.98%
+
+Base-call accuracy = (1 - 0.0398) × 100
+                   ≈ 96.02%
 ```
 
-In R, you can calculate the probability using `10^(-14/10)`. When comparing bases within a read, the lowest Phred score corresponds to the highest estimated error probability.
+This means that the estimated probability of incorrectly identifying this nucleotide during sequencing is approximately 3.98%.
 
-**Quick rule of thumb**
+In R, you can calculate the error probability using:
 
-| Q Score | Meaning    | Interpretation          |
-| ------- | ---------- | ----------------------- |
-| Q ≥ 30  | Excellent  | Keep                    |
-| 20–29   | Acceptable | Keep, but monitor       |
-| 10–19   | Poor       | Trim / filter           |
-| <10     | Very low quality | Elevated risk of a base-call error |
+```r
+10^(-14/10)
+```
 
-These are illustrative guidelines, not universal trimming rules. Quality-control tools such as FastQC summarize read quality; trimming or filtering decisions depend on the quality profile and the downstream analysis.
+To obtain the error probability as a percentage:
 
+```r
+100 * 10^(-14/10)
+```
 
+To calculate the estimated base-call accuracy as a percentage:
+
+```r
+100 * (1 - 10^(-14/10))
+```
+
+When comparing bases within a read, the lowest Phred score corresponds to the highest estimated error probability.
+
+## Quick rule of thumb
+
+| Q score | Meaning | General interpretation |
+| ------- | ------- | ---------------------- |
+| Q ≥ 30 | Excellent quality | High confidence in the base call |
+| 20-29 | Acceptable quality | Generally reliable, but monitor quality |
+| 10-19 | Poor quality | Consider quality trimming or filtering |
+| Q < 10 | Very low quality | Elevated risk of a base-call error |
+
+These are illustrative guidelines, not universal trimming rules.
+
+Quality-control tools such as FastQC summarize sequencing read quality. Decisions about trimming or filtering depend on the overall quality profile, read length, location of low-quality bases, and requirements of the downstream analysis.
+
+## Worked example 2 - Assessing the quality of an entire sequencing read
+
+Imagine that you obtained the following short FASTQ record from a bulk RNA-seq experiment:
+
+```text
+@Example_Read
+GCTAGC
++
+H5)BFI
+```
+
+Would you consider this a good-quality sequencing read? How can you justify your conclusion?
+
+### Step 1. Match each nucleotide with its quality character
+
+The second line contains six nucleotides, and the fourth line contains six corresponding quality characters.
+
+Each quality character describes the estimated quality of the nucleotide at the same position.
+
+| Position | 1 | 2 | 3 | 4 | 5 | 6 |
+| -------- | - | - | - | - | - | - |
+| Nucleotide | G | C | T | A | G | C |
+| Quality character | `H` | `5` | `)` | `B` | `F` | `I` |
+
+### Step 2. Find the ASCII decimal values
+
+Open the [ASCII table](https://www.ascii-code.com/) and look for each quality character in the **Symbol** column.
+
+Read the corresponding numerical value from the **DEC** column.
+
+### Step 3. Calculate the Phred quality score for each nucleotide
+
+Using the formula:
+
+**Q = ASCII decimal value - 33**
+
+We obtain the following results:
+
+| Position | Nucleotide | Quality character | ASCII decimal value | Phred score |
+| -------- | ---------- | ----------------- | ------------------- | ----------- |
+| 1 | G | `H` | 72 | 72 - 33 = 39 |
+| 2 | C | `5` | 53 | 53 - 33 = 20 |
+| 3 | T | `)` | 41 | 41 - 33 = 8 |
+| 4 | A | `B` | 66 | 66 - 33 = 33 |
+| 5 | G | `F` | 70 | 70 - 33 = 37 |
+| 6 | C | `I` | 73 | 73 - 33 = 40 |
+
+The Phred quality scores for this sequencing read are therefore:
+
+```text
+39, 20, 8, 33, 37, 40
+```
+
+### Step 4. Identify the lowest-quality nucleotide
+
+The lowest Phred quality score is **8**, corresponding to nucleotide **T at position 3**.
+
+This nucleotide has the highest estimated probability of being incorrectly identified during sequencing.
+
+### Step 5. Calculate its estimated error probability
+
+Using the formula:
+
+**P(error) = 10^(-Q/10)**
+
+For the nucleotide at position 3:
+
+```text
+Q = 8
+
+P(error) = 10^(-8/10)
+         = 10^(-0.8)
+         ≈ 0.1585
+
+Error probability = 0.1585 × 100
+                  ≈ 15.85%
+
+Base-call accuracy = (1 - 0.1585) × 100
+                   ≈ 84.15%
+```
+
+Therefore, the estimated probability that the nucleotide T at position 3 was incorrectly identified during sequencing is approximately **15.85%**.
+
+For comparison, a nucleotide with a Phred score of 30 has an estimated error probability of only 0.1%.
+
+### Step 6. Interpret the overall quality of the sequencing read
+
+Looking at the calculated Phred scores:
+
+- Four nucleotides have Phred scores above 30, indicating excellent quality.
+- One nucleotide has a Phred score of 20, indicating acceptable quality.
+- One nucleotide has a Phred score of 8, indicating very low quality.
+
+**Conclusion:**
+
+Although most nucleotides in this read have good or excellent quality scores, the nucleotide at position 3 has a considerably higher estimated probability of sequencing error.
+
+Therefore, the read cannot be considered uniformly high quality. Quality assessment and possible filtering should be considered before using the data for downstream analysis.
+
+However, the presence of one low-quality nucleotide does not automatically mean that the entire read must be discarded.
+
+For example, trimming may be appropriate when low-quality bases are located near the ends of a sequencing read. In this example, the low-quality base is located internally, so simple end trimming may not be an appropriate solution.
+
+The final decision depends on the overall quality profile of the sequencing data and the quality-control criteria used in the analysis.
+
+> **Remember:** A low Phred score does not prove that a nucleotide is incorrect. It indicates that there is a higher estimated probability of an incorrect base call.
+
+## Practice exercise - Can you assess sequencing quality independently?
+
+Now try to assess the quality of the following sequencing read yourself.
+
+```text
+@Practice_Read
+ATCGGT
++
+D?7HAF
+```
+
+Using the [ASCII table](https://www.ascii-code.com/) and the explanations above, answer the following questions:
+
+1. What is the ASCII decimal value of each quality character?
+2. What is the Phred quality score of each nucleotide?
+3. Which nucleotide has the lowest quality score, and at which position?
+4. What is the estimated error probability of this nucleotide?
+5. Would you consider this a good-quality sequencing read? Justify your conclusion and explain whether quality trimming or filtering should be considered.
+
+Try to complete the exercise independently before opening the answer below.
+
+<details>
+<summary><strong>Click here to reveal the answer and explanation</strong></summary>
+
+### Answer
+
+#### 1. ASCII decimal values and Phred quality scores
+
+| Position | Nucleotide | Quality character | ASCII decimal value | Phred score |
+| -------- | ---------- | ----------------- | ------------------- | ----------- |
+| 1 | A | `D` | 68 | 35 |
+| 2 | T | `?` | 63 | 30 |
+| 3 | C | `7` | 55 | 22 |
+| 4 | G | `H` | 72 | 39 |
+| 5 | G | `A` | 65 | 32 |
+| 6 | T | `F` | 70 | 37 |
+
+The Phred quality scores are:
+
+```text
+35, 30, 22, 39, 32, 37
+```
+
+#### 2. Lowest-quality nucleotide
+
+The lowest Phred score is **22**, corresponding to nucleotide **C at position 3**.
+
+#### 3. Error probability
+
+```text
+Q = 22
+
+P(error) = 10^(-22/10)
+         = 10^(-2.2)
+         ≈ 0.00631
+
+Error probability = 0.00631 × 100
+                  ≈ 0.63%
+
+Base-call accuracy = (1 - 0.00631) × 100
+                   ≈ 99.37%
+```
+
+Therefore, the estimated probability that nucleotide C at position 3 was incorrectly identified is approximately 0.63%.
+
+#### 4. Interpretation of the sequencing read
+
+Five nucleotides have Phred quality scores of 30 or higher, indicating excellent quality. The remaining nucleotide has a Phred score of 22, which is still within the acceptable quality range according to our illustrative guidelines.
+
+**Conclusion:**
+
+This sequencing read can generally be considered a good-quality read. Although the third nucleotide has the lowest quality score, its estimated base-call accuracy is still approximately 99.37%.
+
+Based on these quality scores alone, there is no clear reason to trim or discard the read. However, the final decision should also consider the overall sequencing quality and the quality-control criteria used in the analysis.
+
+</details>
+
+## Take-home messages
+
+After completing this section, you should be able to:
+
+- Recognize the four lines of a FASTQ record and explain what each line represents.
+- Understand the relationship between each nucleotide and its corresponding quality character.
+- Use the Symbol and DEC columns of an ASCII table.
+- Convert ASCII characters into Phred quality scores using Phred+33 encoding.
+- Calculate and interpret the estimated probability of a sequencing error.
+- Identify low-quality nucleotides within a sequencing read.
+- Evaluate the overall quality of a sequencing read and explain whether quality filtering should be considered.
+
+You are not expected to memorize ASCII values or study computer encoding systems in detail. The important learning objective is to understand what sequencing quality scores represent and how they can be used to evaluate the reliability of sequencing data.
+
+---
 
 ## Mapping vs Aligning RNA-seq Reads
 
