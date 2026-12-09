@@ -599,7 +599,7 @@ This means the gene has 50 counts per million assigned reads (or fragments, depe
 
 Here, library size means the total assigned counts in the count matrix for that sample. In simplified examples, total mapped reads may be used as the denominator, but mapped reads and assigned gene counts are not necessarily identical. Use the same definition consistently.
 
-**Example — why raw counts can be misleading:**
+**Example - why raw counts can be misleading:**
 
 | Sample | Gene count | Library size | CPM |
 |---|---:|---:|---:|
