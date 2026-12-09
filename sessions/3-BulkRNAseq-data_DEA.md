@@ -421,6 +421,22 @@ You are not expected to memorize ASCII values or study computer encoding systems
 
 ---
 
+
+## What should we do if sequencing reads contain low-quality bases?
+
+If quality assessment reveals low-quality nucleotides or unwanted adapter sequences, preprocessing tools such as [Trimmomatic](https://github.com/usadellab/Trimmomatic), [Cutadapt](https://cutadapt.readthedocs.io/), or [fastp](https://github.com/OpenGene/fastp) can be used to trim low-quality regions and remove adapter sequences from FASTQ files.
+
+These tools can also filter out reads that are too short or do not meet the selected quality criteria after trimming.
+
+[FastQC](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/) can be used before and after trimming to assess sequencing quality and evaluate whether preprocessing has improved the overall quality of the data. However, FastQC itself does not trim or modify sequencing reads.
+
+The resulting quality-filtered FASTQ files can then be used for downstream analysis, such as alignment to a reference genome.
+
+> **Take-home message:** FastQC helps identify quality problems, whereas tools such as Trimmomatic, Cutadapt, and fastp help address them. Trimming should be performed when justified by the quality-control results, rather than automatically applied to every dataset.
+
+
+---
+
 ## Mapping vs Aligning RNA-seq Reads
 
 Before measuring gene expression from RNA-seq data, we must determine where each sequencing read originated in the genome. This process is often called mapping or alignment. Mapping refers to finding the approximate genomic region a read comes from, while alignment describes the precise, base-by-base match between the read and the genome, including mismatches, gaps, or splice junctions. In RNA-seq, both are essential because transcripts contain exons separated by introns, so many reads span exon–exon boundaries and require a splice-aware aligner.
