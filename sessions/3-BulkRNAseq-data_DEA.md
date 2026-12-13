@@ -486,7 +486,6 @@ SRR6849240.5225765   0   1   14518   0   76M   *   0   0   CCCCGC...GTCA   AAAAA
 
 **nM:i:0** → STAR reports zero mismatches. Together with `76M`, this indicates no mismatches in the shown aligned region; it does not imply that the mapping location is unique.
 
-For further reading: [SAM/BAM format specification](https://github.com/samtools/hts-specs/blob/master/SAMv1.tex) and [SAM optional tags](https://github.com/samtools/hts-specs/blob/master/SAMtags.tex).
  
 ---- 
 
