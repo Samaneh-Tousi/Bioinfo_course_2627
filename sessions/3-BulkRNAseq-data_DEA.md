@@ -2432,6 +2432,8 @@ Therefore, the selected DEGs are mainly found:
 
 **Important:** A gene must meet both the adjusted p-value and log2 fold-change criteria to be classified as a DEG in this tutorial.
 
+**Note**: When you have a small number of biological replicates (such as \(n = 2\) or \(n = 3\) per group), avoid a low |log2FC| cutoff (like 0.26 or 0.5) and instead sticking to a stricter threshold-typically |log2FC| > 1 (a 2-fold change).
+
 ---
 
 # 22. What log2 Fold Change Means
