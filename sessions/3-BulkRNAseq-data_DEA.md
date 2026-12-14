@@ -1987,7 +1987,7 @@ When identifying differentially expressed genes, four outcomes are possible:
 - **False Negative (FN):** A real biological difference is missed.
 
 <p align="center">
-  <img src="assets/p-adj.png" width="800">
+  <img src="../assets/p-adj.png" width="800">
 </p>
 
 The **False Discovery Rate (FDR)** is the expected proportion of false 
