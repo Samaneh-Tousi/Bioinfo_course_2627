@@ -1958,6 +1958,48 @@ The results table contains several important columns:
 - `pvalue` = Converts `stat` into a probability specifically, the chance of seeing a test statistic at least that extreme if there were actually no difference between your conditions.
 - `padj` = Adjusts the **raw pvalue** using the Benjamini-Hochberg procedure to control the False Discovery Rate across the thousands of genes tested simultaneously.
 
+## Understanding P-values and Adjusted P-values
+
+In differential gene expression analysis, a **p-value** indicates how 
+strongly the observed data provide evidence against the null hypothesis 
+(no difference in gene expression between conditions).
+
+When thousands of genes are tested simultaneously, some genes may appear 
+statistically significant purely by chance. For example, if 20,000 genes 
+are tested and none are truly differentially expressed, we expect around 
+1,000 false positives using a raw p-value threshold of 0.05.
+
+An **adjusted p-value** accounts for multiple testing. The 
+Benjamini–Hochberg (BH) method is commonly used in bioinformatics 
+to control the False Discovery Rate (FDR).
+
+<p align="center">
+  <img src="assets/P-val.png" width="700">
+</p>
+
+## True Positives, False Positives and False Discovery Rate (FDR)
+
+When identifying differentially expressed genes, four outcomes are possible:
+
+- **True Positive (TP):** A real biological difference is correctly detected.
+- **False Positive (FP):** A gene without a real difference is incorrectly identified as significant.
+- **True Negative (TN):** A gene without a real difference is correctly classified as non-significant.
+- **False Negative (FN):** A real biological difference is missed.
+
+<p align="center">
+  <img src="assets/p-adj.png" width="800">
+</p>
+
+The **False Discovery Rate (FDR)** is the expected proportion of false 
+positives among all results declared significant. The formula shown 
+in the figure represents this proportion in an individual experiment.
+
+Using a BH-adjusted p-value threshold of 0.05 aims to control the 
+FDR at 5% or below, under appropriate statistical assumptions.
+
+**Take-home message:** In differential gene expression analysis, 
+use adjusted p-values to assess statistical significance and fold 
+changes to assess the magnitude and direction of biological differences.
 
 **Important:** Some genes may have `NA` for `padj`. This can occur when DESeq2 determines that a gene has too little information for reliable statistical testing or is affected by an extreme count outlier. Do not automatically treat `NA` as a significant or non-significant value.
 
