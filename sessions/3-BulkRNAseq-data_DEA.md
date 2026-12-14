@@ -1954,9 +1954,10 @@ The results table contains several important columns:
 - `baseMean` = average normalized expression across samples
 - `log2FoldChange` = expression change in MS relative to Control
 - `lfcSE` = standard error of the log2 fold change
-- `stat` = statistical test statistic
-- `pvalue` = raw p-value
-- `padj` = p-value adjusted for multiple testing
+- `stat` = Test Statistic: Measures how strong the expression difference is relative to its variation (in the default **Wald test**, `log2FoldChange / lfcSE`). Larger absolute numbers point to a stronger signal.
+- `pvalue` = Converts `stat` into a probability specifically, the chance of seeing a test statistic at least that extreme if there were actually no difference between your conditions.
+- `padj` = Adjusts the **raw pvalue** using the Benjamini-Hochberg procedure to control the False Discovery Rate across the thousands of genes tested simultaneously.
+
 
 **Important:** Some genes may have `NA` for `padj`. This can occur when DESeq2 determines that a gene has too little information for reliable statistical testing or is affected by an extreme count outlier. Do not automatically treat `NA` as a significant or non-significant value.
 
