@@ -1974,7 +1974,7 @@ Benjamini–Hochberg (BH) method is commonly used in bioinformatics
 to control the False Discovery Rate (FDR).
 
 <p align="center">
-  <img src="assets/P-val.png" width="700">
+  <img src="../assets/P-val.png" width="700">
 </p>
 
 ## True Positives, False Positives and False Discovery Rate (FDR)
